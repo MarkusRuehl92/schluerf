@@ -63,8 +63,8 @@ function liste() {
   $('nurM').setAttribute('aria-pressed', S.nurM); $('fav').setAttribute('aria-pressed', S.fav); ohnePreis('alle'); $('umweg').hidden = S.ort !== HIER || !orte[HIER]; $('umweg').setAttribute('aria-pressed', S.umweg);
   const T = treffer(), P = T.filter(t => t.b).length;
   $('cnt').textContent = T.length ? `${T.length} ${T.length === 1 ? 'Standort' : 'Standorte'}${P < T.length ? `, ${P} mit Preis` : ''}. Kosten für ${ziel()}.${da() ? ' Sortiert mit Hin- und Rückfahrt.' : ''}` : S.fav ? 'Noch keine Favoriten. Öffne eine Säule und merke sie dir.' : S.alle ? 'Nichts gefunden. Ändere Suche oder Filter.' : 'Nichts gefunden. Ändere die Suche oder wähle „Auch ohne Preis“.';
-  $('list').innerHTML = T.slice(0, limit).map(({ s, km, b, L, f }) => `<li><button data-s="${esc(s.id)}"><span><strong>${esc(s.op)}</strong><br><span class="s">${esc(s.street)}, ${esc(s.city)}</span><br><span class="dim s n">${s[S.typ][0]} × ${z(s[S.typ][1], 0)} kW · ${z(km, 1)} km · ${S.zeit ? `+ ${z(L.netto, 1)} kWh, ${Math.round(L.bis)} %` : zeit(L.min)}</span>${f ? `<br><span class="dim s n">+ ${eur(f.eur)} Fahrt, ${z(f.km, 0)} km hin und zurück</span>` : ''}</span>
-  <span class="pr n">${b ? `<b class="a ${ampel(b, L, S.typ)}">${b.p[0] !== b.p[1] ? 'bis ' : ''}${eur(b.summe)}</b><span class="s">${AMPEL[ampel(b, L, S.typ)]} · ${pr(b.p)}</span><br><span class="s tag">${esc(b.name)}</span>${lauft(s, S.typ) ? '<br><span class="s tag">Aktion</span>' : ''}${b.own ? '<br><span class="dim s">von dir</span>' : b.sure ? '' : '<br><span class="s warn">Preis unsicher</span>'}${veraltet(b) ? `<br><span class="s warn">Stand ${D.tag(stand0(b))}</span>` : ''}` : '<span class="dim s">Preis nicht bekannt</span>'}</span></button></li>`).join('');
+  $('list').innerHTML = T.slice(0, limit).map(({ s, km, b, L, f }) => `<li><button data-s="${esc(s.id)}"><span><strong>${esc(s.op)}</strong><br><span class="s">${esc(s.street)}, ${esc(s.city)}</span><br><span class="dim s n">${s[S.typ][0]} × ${z(s[S.typ][1], 0)} kW · ${z(km, 1)} km · ${S.zeit ? `+ ${z(L.netto, 1)} kWh, ${Math.round(L.bis)} %` : zeit(L.min)}</span>${f ? `<br><span class="dim s n">+ ${eur(f.eur)} Fahrt, ${z(f.km, 0)} km hin und zurück</span>` : ''}${jetztAkt(s).slice(0, 1).map(x => `<br><span class="s n blauT">Aktion heute: ${esc(aktText(x))}</span>`).join('')}</span>
+  <span class="pr n">${b ? `<b class="a ${ampel(b, L, S.typ)}">${b.p[0] !== b.p[1] ? 'bis ' : ''}${eur(b.summe)}</b><span class="s">${AMPEL[ampel(b, L, S.typ)]} · ${pr(b.p)}</span><br><span class="s tag">${esc(b.name)}</span>${b.own ? '<br><span class="dim s">von dir</span>' : b.sure ? '' : '<br><span class="s warn">Preis unsicher</span>'}${veraltet(b) ? `<br><span class="s warn">Stand ${D.tag(stand0(b))}</span>` : ''}` : '<span class="dim s">Preis nicht bekannt</span>'}</span></button></li>`).join('');
   $('mehr').hidden = T.length <= limit;
 }
 function kartenliste() {
@@ -101,7 +101,6 @@ async function belegung(s, typ) {
 const kurz = d => D.tag(d).slice(0, 6), wann = a => !a.an ? `ab ${kurz(a.von)}` + (a.bis ? ` bis ${D.tag(a.bis)}` : '') : a.bis ? `noch bis ${D.tag(a.bis)}` : '';
 const aktBox = a => `<h3>${esc(a.titel)}</h3><p class="s"><b>${wann(a)}</b>. ${esc(a.text)}${a.url ? ` <a href="${esc(a.url)}" target="_blank" rel="noopener">Quelle</a>` : ''}</p>`;
 const beiSaeule = (s, typ) => D.aktionen.filter(a => a.wo.includes(s) && (!typ || a.typ === typ));
-const lauft = (s, typ) => beiSaeule(s, typ).some(a => a.an) || !!s.info[typ]?.vor;
 const gesenkt = () => D.stations.flatMap(s => ['ac', 'dc'].filter(t => s.info[t]?.vor && !beiSaeule(s, t).length).map(t => [s, t, s.info[t].vor]));
 const aktZahl = () => D.aktionen.filter(a => a.an).length + gesenkt().length;
 function aktionen() {
@@ -110,12 +109,25 @@ function aktionen() {
   ${A.map(a => `<div class="akt">${aktBox(a)}${a.wo.slice(0, 6).map(s => knopf(s, a.typ)).join('')}</div>`).join('')}${g.map(([s, t, v]) => `<div class="akt"><h3>Preis gesunken: ${z(s.info[t] && (t === 'ac' ? s.pa : s.pd)[1])} statt ${z(v[0])} €/kWh</h3><p class="s">${t.toUpperCase()} ohne Karte, vom Betreiber gemeldet, seit ${D.tag(v[1])}.</p>${knopf(s, t)}</div>`).join('')}${A.length || g.length ? '' : '<p>Gerade ist keine Aktion an euren Säulen bekannt.</p>'}
   <h3 style="margin:20px 0 6px">Neue Meldungen, noch nicht eingerechnet</h3><p class="dim s">Das Programm liest täglich Nachrichten zu Ladepreisen. Ob eine Aktion an eurer Säule gilt, steht im Artikel.</p>${D.funde.length ? `<ul class="i s">${D.funde.map(f => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titel)}</a> <span class="dim">${esc(f.quelle)}, ${D.tag(f.am)}</span></li>`).join('')}</ul>` : '<p class="s" style="margin-top:8px">Zurzeit nichts gefunden.</p>'}</div>`;
   if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; $('zu').onclick = () => $('dlg').close();
-  $('dlg').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { if (S.typ !== b.dataset.ty) { S.typ = $('typ').value = b.dataset.ty; alles() } detail(b.dataset.s); $('dlg').scrollTop = 0 });
+  $('dlg').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { detail(b.dataset.s, b.dataset.ty); $('dlg').scrollTop = 0 });
 }
 $('akt').onclick = $('aktK').onclick = aktionen;
-function detail(id) {
+// Was heute an einer Säule gilt, das günstigste zuerst: [{typ, preis, text}]
+const jetztAkt = s => [...beiSaeule(s).filter(a => a.an).map(a => {
+  const k = Object.entries(a.karten || {}).filter(([id]) => hat(id) || !D.cards.find(c => c.id === id)?.need).map(x => x[1]);
+  return { typ: a.typ, preis: a.preis ?? (k.length ? Math.min(...k) : null), text: a.kurz || 'Bonus' };
+}), ...gesenkt().filter(g => g[0] === s).map(([, t]) => ({ typ: t, preis: (t === 'ac' ? s.pa : s.pd)[1], text: '' }))].sort((a, b) => (a.preis ?? 9) - (b.preis ?? 9));
+const HEUTE = new Date().toLocaleDateString('sv-SE'), aktText = x => x.preis != null ? `${z(x.preis)} € ${x.typ.toUpperCase()}` : x.text;
+function heuteZeile() {
+  const m = new Map(); for (const s of D.stations) for (const x of jetztAkt(s)) if (x.preis != null) { const k = s.op.replace(' InCharge', '') + x.typ, v = m.get(k); if (!v || x.preis < v[1].preis) m.set(k, [s.op.replace(' InCharge', ''), x]) }
+  const t = [...m.values()].sort((a, b) => a[1].preis - b[1].preis);
+  for (const i of ['heuteK', 'heuteL']) { $(i).hidden = !t.length || S.weg === HEUTE; $(i).firstElementChild.innerHTML = `<b>Aktionen heute:</b> <span class="n">${t.slice(0, 4).map(([o, x]) => esc(o) + ' ' + aktText(x)).join(' · ')}${t.length > 4 ? ' und mehr' : ''}</span>` }
+  for (const i of ['akt', 'aktK']) $(i).classList.toggle('blau', aktZahl() > 0);
+}
+for (const i of ['heuteK', 'heuteL']) { $(i).firstElementChild.onclick = aktionen; $(i).lastElementChild.onclick = () => { S.weg = HEUTE; alles() } }
+function detail(id, tw) {
   const s = D.stations.find(x => x.id === id); if (!s) return; offen = id;
-  const typ = s[S.typ] ? S.typ : s.ac ? 'ac' : 'dc', { L, all, b } = best(s, typ), g = S.nurM ? all.filter(w => w.id === 'adhoc' || hat(w.id)) : all;
+  const typ = s[tw] ? tw : s[S.typ] ? S.typ : s.ac ? 'ac' : 'dc', { L, all, b } = best(s, typ), g = S.nurM ? all.filter(w => w.id === 'adhoc' || hat(w.id)) : all;
   const mein = g.filter(w => w.id === 'adhoc' || hat(w.id)), rest = g.filter(w => w.id !== 'adhoc' && !hat(w.id)), gratis = rest.filter(w => !w.stufe), kostet = rest.filter(w => w.stufe), f = S.favs.includes(id), i = s.info[typ], e = S.preis[id + typ], weg = orte[HIER] ? fahrt(Rechner.km(...orte[HIER], s.lat, s.lon), b) : null;
   const zeile = w => `<div class="op ${w === b ? 'b' : ''} n"><span>${esc(w.name)}${w === b ? ' <span class="tag">Empfehlung</span>' : ''}${w.akt ? ` <span class="tag">Aktion${w.akt.bis ? ' bis ' + kurz(w.akt.bis) : ''}</span>` : ''}</span><b class="a ${ampel(w, L, typ)}">${w.p[0] !== w.p[1] ? 'bis ' : ''}${eur(w.summe)}</b><span class="dim s">${pr(w.p)}${w.start ? ` · ${eur(w.start)} Startgebühr` : ''}${w.block ? ` · ${eur(w.block)} Blockiergebühr` : ''}${w.grund ? ` · ${eur(w.grund)} Grundgebühr-Anteil` : ''}${w.card?.once && !hat(w.id) ? ` · Karte einmalig ${eur(w.card.once)}` : ''}${w.own ? ' · von dir eingetragen' : w.id === 'adhoc' && !w.sure ? ' · <span class="warn">unsicher</span>' : ''}${veraltet(w) ? ` · <span class="warn">Stand ${D.tag(stand0(w))}</span>` : ''}${w.bedingung && !hat(w.id) ? ` · nur mit: ${esc(w.card.need)}` : ''}</span><span class="dim s" style="text-align:right">${z(w.summe / L.netto * S.use)} €/100 km</span></div>`;
   $('dlg').innerHTML = `<div class="dh"><div><h2 id="dt">${esc(s.op)}</h2><div>${esc(s.street)}, ${esc(s.zip)} ${esc(s.city)}</div>${s.spot ? `<div class="s">${esc(s.spot)}</div>` : ''}</div><button id="zu">Schließen</button></div><div class="db">
@@ -129,23 +141,23 @@ function detail(id) {
   if (!$('dlg').open) $('dlg').showModal();
   $('zu').onclick = () => $('dlg').close();
   if ($('zk')) $('zk').onclick = () => { $('dlg').close(); if (s[typ]) S.typ = $('typ').value = typ; S.tab = 'karte'; alles(); M.setView([s.lat, s.lon], 14.5) };
-  $('fv').onclick = () => { S.favs = f ? S.favs.filter(x => x !== id) : [...S.favs, id]; alles(); detail(id) };
+  $('fv').onclick = () => { S.favs = f ? S.favs.filter(x => x !== id) : [...S.favs, id]; alles(); detail(id, typ) };
   $('falsch').onclick = () => { $('ef').hidden = !$('ef').hidden; $('falsch').setAttribute('aria-expanded', !$('ef').hidden); if (!$('ef').hidden) $('ep').focus() };
   $('ef').onsubmit = ev => {
     ev.preventDefault(); const v = zahl($('ep').value);
     if (!(v >= .05 && v <= 2)) { $('em').textContent = 'Bitte einen Preis zwischen 0,05 und 2,00 € eintragen.'; return }
-    S.preis[id + typ] = { p: v, am: new Date().toLocaleDateString('sv-SE') }; alles(); detail(id);
+    S.preis[id + typ] = { p: v, am: new Date().toLocaleDateString('sv-SE') }; alles(); detail(id, typ);
   };
-  if ($('weg')) $('weg').onclick = () => { delete S.preis[id + typ]; alles(); detail(id) };
+  if ($('weg')) $('weg').onclick = () => { delete S.preis[id + typ]; alles(); detail(id, typ) };
   belegung(s, typ);
 }
 $('dlg').addEventListener('close', () => offen = null);
 $('dlg').addEventListener('click', e => e.target === $('dlg') && $('dlg').close());
 
 // Karte: Leaflet mit fest eingebauten Ausschnitten von TopPlusOpen
-let M = null, haufen = null, stand = '';
+let M = null, haufen = null, blau = null, stand = '';
 const ZIEL = { Amberg: [49.4454, 11.8583, 13], Hirschau: [49.5437, 11.9463, 13], Weiden: [49.672, 12.152, 13] };
-function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 64], paddingBottomRight: [16, 60] }) }
+function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 120], paddingBottomRight: [16, 60] }) }
 const RAND = () => L.latLngBounds(L.CRS.EPSG3857.unproject(L.point(1280419, 6312674)), L.CRS.EPSG3857.unproject(L.point(1395075, 6428858)));
 const rahmen = () => M.setMinZoom(M.getBoundsZoom(RAND(), true)); // Karte füllt immer das ganze Feld
 function kartenbau() {
@@ -166,14 +178,25 @@ function kartenbau() {
     return L.divIcon({ className: 'grp a ' + f, iconSize: [g, g], html: `${n}<small>${a.length ? 'ab ' + z(Math.min(...a)) : 'offen'}</small>` });
   } }).addTo(M);
   haufen.on('click', e => detail(e.layer.options.id));
+  // Blaue Kärtchen für Aktionen von heute: immer sichtbar, auch wenn gerade die andere Ladeart gewählt ist
+  M.createPane('blau').style.zIndex = 640;
+  blau = L.markerClusterGroup({ maxClusterRadius: 74, clusterPane: 'blau', showCoverageOnHover: false, iconCreateFunction: c => {
+    const p = c.getAllChildMarkers().map(m => m.options.preis).filter(x => x != null);
+    return L.divIcon({ className: 'bk', iconSize: [84, 40], iconAnchor: [42, 68], html: `<small>${c.getChildCount()} Aktionen</small>${p.length ? 'ab ' + z(Math.min(...p)) : ''}` });
+  } }).addTo(M);
+  blau.on('click', e => detail(e.layer.options.id, e.layer.options.typ));
   rahmen(); springe(''); nach();
 }
 function pins() {
   haufen.clearLayers();
   haufen.addLayers(D.stations.filter(zeigen).map(s => {
-    const { b, L: l } = best(s, S.typ), p = b ? b.p[1] : null, a = ampel(b, l, S.typ), w = p == null ? 32 : 52, v = (b && veraltet(b) ? ' alt' : '') + (lauft(s, S.typ) ? ' akt' : '');
+    const { b, L: l } = best(s, S.typ), p = b ? b.p[1] : null, a = ampel(b, l, S.typ), w = p == null ? 32 : 52, v = (b && veraltet(b) ? ' alt' : '');
     return L.marker([s.lat, s.lon], { id: s.id, preis: p, ampel: a, title: `${s.op}, ${s.street}, ${AMPEL[a]}`, alt: `${s.op}, ${s.street}, ${p == null ? 'Preis offen' : z(p) + ' Euro je Kilowattstunde'}`, icon: L.divIcon({ className: 'pin a ' + a + v, iconSize: [w, 32], html: p == null ? '?' : z(p) }) });
   }));
+}
+function kaertchen() {
+  blau.clearLayers();
+  blau.addLayers(D.stations.flatMap(s => { const x = jetztAkt(s)[0]; return x ? [L.marker([s.lat, s.lon], { pane: 'blau', id: s.id, typ: x.typ, preis: x.preis, title: `Aktion heute: ${s.op}, ${s.street}, ${aktText(x)}`, alt: `Aktion heute: ${s.op}, ${aktText(x)}`, icon: L.divIcon({ className: 'bk', iconSize: [84, 40], iconAnchor: [42, 68], html: `<small>${esc(s.op.split(' ')[0])}</small>${esc(aktText(x))}` }) })] : [] }));
 }
 // Vorschlag vom eigenen Standort aus, Fahrt eingerechnet
 function tipp() {
@@ -191,7 +214,7 @@ function karte() {
   $('typK').value = S.typ; $('nurMK').setAttribute('aria-pressed', S.nurM); ohnePreis('alleK');
   tipp();
   const neu = JSON.stringify([S.alle, S.favs, S.zeit, S.dauer, S.von, S.bis, S.typ, S.nurM, S.meine, S.preis, S.eig, S.vAC, S.vDC, S.kw, S.nM]);
-  if (neu !== stand) { stand = neu; pins() }
+  if (neu !== stand) { stand = neu; pins(); kaertchen() }
 }
 // Eigener Standort: nur auf der eigenen Website, Artefakte dürfen ihn nicht abfragen
 let ich = null;
@@ -217,7 +240,7 @@ addEventListener('resize', () => S.tab === 'karte' && karte());
 function alles() {
   document.querySelectorAll('nav button').forEach(b => b.dataset.t === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   for (const t of ['laden', 'karte', 'karten', 'auto']) $('s-' + t).hidden = t !== S.tab;
-  $('akt').textContent = $('aktK').textContent = aktZahl() ? `Aktionen (${aktZahl()})` : 'Aktionen'; document.body.dataset.tab = S.tab; kopf(); if (S.tab === 'laden') liste(); if (S.tab === 'karte') karte(); if (S.tab === 'karten') kartenliste(); if (S.tab === 'auto') auto(); save();
+  $('akt').textContent = $('aktK').textContent = aktZahl() ? `Aktionen (${aktZahl()})` : 'Aktionen'; document.body.dataset.tab = S.tab; heuteZeile(); kopf(); if (S.tab === 'laden') liste(); if (S.tab === 'karte') karte(); if (S.tab === 'karten') kartenliste(); if (S.tab === 'auto') auto(); save();
 }
 document.querySelector('nav').onclick = e => { const t = e.target.dataset.t; if (t) { S.tab = t; alles(); scrollTo(0, 0) } };
 $('reg').onclick = e => { const r = e.target.dataset.r; if (r != null) { S.reg = r; if (r) S.ort = r === 'Weiden' ? 'Weiden i.d.OPf.' : r; $('ort').value = S.ort; limit = 30; alles() } };
