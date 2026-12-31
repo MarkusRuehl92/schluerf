@@ -44,6 +44,7 @@ const meter = (a, b, c, d) => { const x = (d - b) * Math.cos(a * Math.PI / 180);
 const evse = s => { const n = String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); return n.startsWith('BNETZA') ? '' : n };
 
 // Ordnet gemeldete Standorte unseren Säulen zu: [Meldung, Säule, sicher?]
+const PLATTFORM = /^(chargepoint|wirelane|reev|mennekes|ladebusiness)/i; // Technikfirmen, die für andere melden
 export function zuordnen(stationen, meldungen, register) {
   const perId = new Map(stationen.map(s => [s.id, s])), perEvse = new Map();
   const nah = (loc, m) => stationen.map(s => [meter(loc.coordinates.lat, loc.coordinates.lon, s.lat, s.lon), s]).filter(x => x[0] <= m).sort((a, b) => a[0] - b[0]).map(x => x[1]);
@@ -59,12 +60,12 @@ export function zuordnen(stationen, meldungen, register) {
     let s = (l.evses || []).map(e => perEvse.get(evse(e.evse_id))).find(Boolean), sicher = 1;
     s ||= nah(l, 300).find(x => passt(x) && gleicherBetreiber(l, x));
     if (!s) { // gleiche Adresse, aber anders benannter Betreiber: nur bei Eindeutigkeit und als unsicher
-      const k = nah(l, 120).filter(x => passt(x) && strasse(x.street) === strasse(l.address));
+      const k = nah(l, 800).filter(x => passt(x) && strasse(x.street) === strasse(l.address));
       if (k.length === 1 && nr(l.address) && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = 0 }
     }
     if (!s) { // steht fast genau dort, nur die Schreibweise weicht ab
       const k = nah(l, 40).filter(passt);
-      if (k.length === 1 && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = 0 }
+      if (k.length === 1 && (['small', 'other'].includes(k[0].net) || PLATTFORM.test(l.operator?.name))) { s = k[0]; sicher = 0 }
     }
     s ? treffer.push([l, s, sicher]) : offen.push(l);
   }
@@ -80,8 +81,8 @@ export function neue(offen, stationen) {
     const { lat, lon } = l.coordinates, reg = [...new Set(MITTE.filter(m => meter(lat, lon, m[1], m[2]) <= 15000).map(m => m[0]))];
     if (!reg.length || stationen.some(s => meter(lat, lon, s.lat, s.lon) < 150 && (gleicherBetreiber(l, s) || meter(lat, lon, s.lat, s.lon) < 40))) continue;
     const n = l.operator?.name || '', eng = NETZE.find(([r]) => r.test(n) || r.test(l.name || '')), k = eng?.[1] + strasse(l.address) + worte(l.city).slice(0, 6) + (eng ? '' : n);
-    const plattform = /^(chargepoint|wirelane|reev|mennekes|ladebusiness)/i.test(n), privat = !eng && /^[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ][a-zäöüß]+$/.test(n) && !/hotel|gasthof|mer |energ|landkreis|markt/i.test(n);
-    const s = je.get(k) || { id: 'm-' + l.original_id, net: eng?.[1] || 'small', op: eng?.[2] || (privat ? 'Privater Anbieter' : plattform ? 'Betreiber über ' + n.replace(/ (Digital Services )?GmbH/, '') : n), spot: privat || (l.name || '') === n ? '' : (l.name || '').replace(/^Ladestation /, ''), street: l.address.replace(/^(\d+\w?) (.+)$/, '$2 $1'), zip: l.postal_code || '', city: (l.city || '').replace('Weiden in der Oberpfalz', 'Weiden i.d.OPf.'), lat, lon, reg, open: l.opening_times?.twentyfourseven ? '24/7' : '', ac: null, dc: null, _l: [] };
+    const plattform = PLATTFORM.test(n), privat = !eng && /^[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ][a-zäöüß]+$/.test(n) && !/hotel|gasthof|mer |energ|landkreis|markt/i.test(n);
+    const s = je.get(k) || { id: 'm-' + l.original_id, net: eng?.[1] || 'small', op: eng?.[2] || (privat ? 'Privater Anbieter' : plattform ? 'Betreiber über ' + n.replace(/ (Digital Services )?GmbH/, '') : n), spot: privat || (!eng && /^chargepoint/i.test(n)) || (l.name || '') === n ? '' : (l.name || '').replace(/^Ladestation /, ''), street: l.address.replace(/^(\d+\w?) (.+)$/, '$2 $1'), zip: l.postal_code || '', city: (l.city || '').replace('Weiden in der Oberpfalz', 'Weiden i.d.OPf.'), lat, lon, reg, open: l.opening_times?.twentyfourseven ? '24/7' : '', ac: null, dc: null, _l: [] };
     for (const e of l.evses || []) {
       const c = (e.connectors || []).map(c => [/^AC/.test(c.power_type) ? 'ac' : 'dc', c.max_electric_power / 1000]).sort((a, b) => b[1] - a[1])[0]; if (!c) continue;
       s[c[0]] = [(s[c[0]]?.[0] || 0) + 1, Math.max(s[c[0]]?.[1] || 0, Math.round(c[1]))];

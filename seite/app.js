@@ -182,7 +182,7 @@ function orten(leise) {
     const c = [p.coords.latitude, p.coords.longitude]; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; $('wo').textContent = HIER;
     if (M && RAND().contains(c)) {
       ich ? ich.setLatLng(c) : ich = L.circleMarker(c, { radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(M).bindTooltip('Du bist hier');
-      alles(); if (!leise && S.tab === 'karte') M.setView(c, 13);
+      alles(); if (!leise && S.tab === 'karte') M.stop().setView(c, 13, { animate: false });
     } else { if (!leise) $('wo').textContent = 'Außerhalb der Karte'; alles() }
   }, () => { if (!leise) { $('wo').textContent = 'Standort nicht erlaubt'; if (S.ort === HIER && !orte[HIER]) { S.ort = 'Amberg'; alles() } } $('ort').value = S.ort }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 }

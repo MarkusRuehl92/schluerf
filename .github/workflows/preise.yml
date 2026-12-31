@@ -43,6 +43,12 @@ jobs:
           path: seite
       - uses: actions/deploy-pages@v4
         id: pages
+        continue-on-error: true
+      - name: Kurz warten, falls GitHub hakt
+        if: steps.pages.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/deploy-pages@v4
+        if: steps.pages.outcome == 'failure'
       - name: Melden, wenn keine Quelle lesbar war
         if: steps.holen.outcome == 'failure'
         run: |

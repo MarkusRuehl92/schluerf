@@ -31,7 +31,7 @@ header h1{display:flex;align-items:center;gap:10px;font-size:28px;letter-spacing
 #kwh span{color:var(--ink);padding:4px 12px;border-radius:9px}
 .sl{display:grid;grid-template-columns:1fr 1fr;gap:18px}.sl label{font-weight:600;display:block}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:#c9beea}
-input[hidden]{display:none}.wahl{margin-top:10px}.wahl button{background:none;color:var(--on);border-color:#f6f3fc66}.wahl [aria-pressed=true]{background:var(--full);color:var(--ink);border-color:var(--full)}.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sum b{display:block;font-size:20px;font-weight:600;line-height:1.15}
+input[hidden]{display:none}.wahl{margin-top:10px}header .wahl button{background:none;color:var(--on);border-color:#f6f3fc66}header .wahl [aria-pressed=true]{background:var(--full);color:var(--ink);border-color:var(--full)}.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sum b{display:block;font-size:20px;font-weight:600;line-height:1.15}
 </style>
 <header><div class="w"><div class="top"><h1><img src="logo.svg" alt="" width="52" height="48">Schlürf</h1><button id="lade" aria-expanded="true" aria-controls="lb"><span></span><svg width="14" height="9" viewBox="0 0 14 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 7 7l5.5-5.5"/></svg></button></div><div id="lb">
 <div class="chips wahl"><button id="mAkku" aria-pressed="true">Nach Akkustand</button><button id="mZeit" aria-pressed="false">Nach Zeit</button></div>
