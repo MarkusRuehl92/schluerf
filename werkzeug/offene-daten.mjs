@@ -1,6 +1,7 @@
 // Preise ohne Karte aus den Pflichtmeldungen der Betreiber (AFIR, Mobilithek),
 // gebündelt und ohne Anmeldung angeboten von MobiData BW: https://mobidata-bw.de/dataset/e-ladesaulen
 export const API = 'https://api.mobidata-bw.de/ocpdb/api/public/ocpi/2.2';
+const API3 = API.replace('2.2', '3.0'); // hier stehen die Tarife unter der Kennung, die am Anschluss hängt
 const FELD = 'lat_min=49.29&lat_max=49.83&lon_min=11.63&lon_max=12.39';
 const p2 = n => Math.round(n * 100) / 100;
 
@@ -94,12 +95,12 @@ export async function offeneDaten(stationen, holeJson, heute, pausen = [20, 45, 
       try { return await holeJson(url) } catch (e) { if (!/429|50\d|timeout|aborted/i.test(e.message) || i >= pausen.length) throw new Error(e.message + ' bei ' + url.replace(API, '').slice(0, 70)); await warte(pausen[i]) }
     }
   };
-  const alle = async pfad => {
-    let j = await hole(`${API}/${pfad}&limit=499`); if (j.total_count <= j.items.length) return j.items;
-    const r = []; do { j = await hole(`${API}/${pfad}&limit=1000${r.length ? '&offset=' + r.length : ''}`); r.push(...j.items); await warte(pausen.length ? 2 : 0) } while (j.items.length && r.length < j.total_count);
+  const alle = async (pfad, API_ = API) => {
+    let j = await hole(`${API_}/${pfad}&limit=499`); if (j.total_count <= j.items.length) return j.items;
+    const r = []; do { j = await hole(`${API_}/${pfad}&limit=1000${r.length ? '&offset=' + r.length : ''}`); r.push(...j.items); await warte(pausen.length ? 2 : 0) } while (j.items.length && r.length < j.total_count);
     return r;
   };
   const meldungen = await alle(`locations?${FELD}&exclude_source_uid=bnetza_api`), register = await alle(`locations?${FELD}&source_uid=bnetza_api`), tarife = [];
-  for (const q of new Set(meldungen.map(l => l.source))) tarife.push(...await alle(`tariffs?source_uid=${q}`));
+  for (const q of new Set(meldungen.map(l => l.source))) tarife.push(...await alle(`tariffs?source_uid=${q}`, API3));
   return { ...auswerten(stationen, meldungen, register, tarife, heute), zahl: [meldungen.length, register.length, tarife.length] };
 }
