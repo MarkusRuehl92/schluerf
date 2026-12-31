@@ -1,0 +1,46 @@
+// Reine Rechenlogik, ohne Oberfläche. Die native App rechnet genauso.
+const Rechner = (() => {
+  // o: {von, bis, verlust in %, kW an der Säule}
+  function ladung(car, o) {
+    const netto = car.net * Math.max(0, o.bis - o.von) / 100;
+    const brutto = netto / (1 - o.verlust / 100);
+    const kw = Math.max(1, Math.min(o.saeule, o.auto));
+    const min = brutto / kw * 60 * 1.05; // 5 % Zuschlag, weil die Leistung gegen Ende sinkt
+    return { netto, brutto, verlust: brutto - netto, kw, min };
+  }
+  function block(b, min) {
+    if (!b || min <= b[0]) return 0;
+    const f = (min - b[0]) * b[1];
+    return b[2] == null ? f : Math.min(f, b[2]);
+  }
+  // Preis einer Karte an einer Säule: [von, bis] oder null
+  function kartenpreis(card, st, typ) {
+    if (st.net === 'tesla') return null;
+    const p = card.nets[st.net] || card.roam;
+    return p ? p[typ] : null;
+  }
+  // Alle Bezahlwege, günstigster zuerst. Gerechnet wird mit dem oberen Preis.
+  function wege(st, typ, L, cards, o) {
+    const r = []; // stufe: 0 = kostenlos, 1 = Karte kostet einmalig, 2 = Grundgebühr
+    const add = (id, name, p, fee, b, x) => {
+      const bl = block(b && b[typ], L.min), g = fee / Math.max(1, o.proMonat);
+      r.push({ id, name, p, strom: L.brutto * p[1], block: bl, grund: g, summe: L.brutto * p[1] + bl + g, ...x });
+    };
+    const own = o.preis && o.preis[st.id + typ];
+    const ad = own ? [own, own] : typ === 'ac' ? st.pa : st.pd;
+    if (ad) add('adhoc', 'Ohne Karte', ad, 0, null, { stufe: 0, sure: own ? 1 : st.sure, own: !!own });
+    for (const c of cards) {
+      const p = c.eigen ? c.roam[typ] : kartenpreis(c, st, typ);
+      if (!p) continue;
+      const imNetz = !!c.nets[st.net];
+      add(c.id, c.name, p, c.fee, imNetz && !c.blockOwn ? null : c.block, { card: c, stufe: c.fee ? 2 : c.once ? 1 : 0, bedingung: !!c.need, unsicher: st.net === 'small', sure: 1 });
+    }
+    return r.sort((a, b) => a.summe - b.summe);
+  }
+  const km = (a, b, c, d) => {
+    const p = Math.PI / 180, x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(x));
+  };
+  return { ladung, block, kartenpreis, wege, km };
+})();
+if (typeof module !== 'undefined') module.exports = Rechner;
