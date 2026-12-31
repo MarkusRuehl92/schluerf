@@ -1,17 +1,20 @@
-// Führt Standorte (daten.js) und Preise (preise.js) zusammen
+// Führt Standorte (daten.js) und Preise (preise.json) zusammen.
+// Reihenfolge: Meldung des Betreibers, Preis nur für diese Säule, Preis für den ganzen Betreiber.
 {
-  const D = window.DATEN, P = window.PREISE;
+  const D = window.DATEN, P = window.PREISE, G = P.gemeldet || {};
+  D.stations.push(...(P.neu || []).filter(n => !D.stations.some(s => s.id === n.id)));
+  const tage = am => am ? Math.max(0, Math.round((new Date().setHours(12, 0, 0, 0) - new Date(am + 'T12:00')) / 864e5)) : null;
+  D.alt = am => { const t = tage(am); return t == null || t > 45 };
+  D.tag = am => am ? am.split('-').reverse().join('.') : 'unbekannt';
   for (const s of D.stations) {
-    const p = P.einzeln[s.id] || P.betreiber[s.op] || {};
-    s.pa = s.ac ? p.ac || null : null;
-    s.pd = s.dc ? p.dc || null : null;
-    s.src = s.pa || s.pd ? p.quelle || '' : '';
-    s.sure = p.sicher ? 1 : 0;
+    const g = G[s.id], p = P.einzeln[s.id] || P.betreiber[s.op] || {}; s.info = {}; if (s.ac && s.ac[1] > 43) s.ac = [s.ac[0], 22]; /* Register nennt dort die Leistung der ganzen Säule */ s.live = g?.orte || [];
+    for (const [typ, feld] of [['ac', 'pa'], ['dc', 'pd']]) {
+      s[feld] = null; if (!s[typ]) continue;
+      if (g?.[typ]) { s[feld] = g[typ]; s.info[typ] = { quelle: 'vom Betreiber gemeldet', am: g.am, sicher: g.sicher, block: g.block?.[typ] || null, start: g.start?.[typ] || 0 } }
+      else if (p[typ]) { s[feld] = p[typ]; s.info[typ] = { quelle: p.quelle, am: p.am, sicher: p.sicher, block: null, start: 0 } }
+    }
   }
   const stufe = c => c.fee ? 2 : c.once ? 1 : 0;
   D.cards = [...P.karten].sort((a, b) => stufe(a) - stufe(b));
-  const [j, m, t] = P.geprueft.split('-').map(Number);
-  D.stand = `${String(t).padStart(2, '0')}.${String(m).padStart(2, '0')}.${j}`;
-  D.alterTage = Math.max(0, Math.round((new Date().setHours(12, 0, 0, 0) - new Date(j, m - 1, t, 12)) / 864e5));
-  D.hinweis = P.hinweis || '';
+  D.stand = D.tag(P.geprueft); D.alterTage = tage(P.geprueft); D.hinweis = P.hinweis || '';
 }

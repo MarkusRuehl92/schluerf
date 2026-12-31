@@ -62,13 +62,39 @@ export function zuordnen(stationen, meldungen, register) {
       const k = nah(l, 120).filter(x => passt(x) && strasse(x.street) === strasse(l.address));
       if (k.length === 1 && nr(l.address) && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = 0 }
     }
+    if (!s) { // steht fast genau dort, nur die Schreibweise weicht ab
+      const k = nah(l, 40).filter(passt);
+      if (k.length === 1 && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = 0 }
+    }
     s ? treffer.push([l, s, sicher]) : offen.push(l);
   }
   return { treffer, offen };
 }
 
+// Gemeldete Säulen, die im Register fehlen, als neue Standorte (nur im Umkreis von 15 km)
+const MITTE = [['Amberg', 49.4454, 11.8583], ['Hirschau', 49.5437, 11.9463], ['Weiden', 49.6768, 12.1561], ['Weiden', 49.6353, 12.142]];
+const NETZE = [[/stadtwerke weiden|^sw weiden/i, 'sww', 'Stadtwerke Weiden'], [/enbw/i, 'enbw', 'EnBW'], [/\bewe\b/i, 'ewe', 'EWE Go'], [/lidl/i, 'lidl', 'Lidl'], [/allego/i, 'allego', 'Allego'], [/tesla/i, 'tesla', 'Tesla Supercharger'], [/shell/i, 'shell', 'Shell Recharge'], [/energiel(ö|oe)sung/i, 'enloe', 'Energielösung'], [/aral/i, 'aral', 'Aral pulse']];
+export function neue(offen, stationen) {
+  const je = new Map();
+  for (const l of offen) {
+    const { lat, lon } = l.coordinates, reg = [...new Set(MITTE.filter(m => meter(lat, lon, m[1], m[2]) <= 15000).map(m => m[0]))];
+    if (!reg.length || stationen.some(s => meter(lat, lon, s.lat, s.lon) < 150 && (gleicherBetreiber(l, s) || meter(lat, lon, s.lat, s.lon) < 40))) continue;
+    const n = l.operator?.name || '', eng = NETZE.find(([r]) => r.test(n) || r.test(l.name || '')), k = eng?.[1] + strasse(l.address) + worte(l.city).slice(0, 6) + (eng ? '' : n);
+    const plattform = /^(chargepoint|wirelane|reev|mennekes|ladebusiness)/i.test(n), privat = !eng && /^[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ][a-zäöüß]+$/.test(n) && !/hotel|gasthof|mer |energ|landkreis|markt/i.test(n);
+    const s = je.get(k) || { id: 'm-' + l.original_id, net: eng?.[1] || 'small', op: eng?.[2] || (privat ? 'Privater Anbieter' : plattform ? 'Betreiber über ' + n.replace(/ (Digital Services )?GmbH/, '') : n), spot: privat || (l.name || '') === n ? '' : (l.name || '').replace(/^Ladestation /, ''), street: l.address.replace(/^(\d+\w?) (.+)$/, '$2 $1'), zip: l.postal_code || '', city: (l.city || '').replace('Weiden in der Oberpfalz', 'Weiden i.d.OPf.'), lat, lon, reg, open: l.opening_times?.twentyfourseven ? '24/7' : '', ac: null, dc: null, _l: [] };
+    for (const e of l.evses || []) {
+      const c = (e.connectors || []).map(c => [/^AC/.test(c.power_type) ? 'ac' : 'dc', c.max_electric_power / 1000]).sort((a, b) => b[1] - a[1])[0]; if (!c) continue;
+      s[c[0]] = [(s[c[0]]?.[0] || 0) + 1, Math.max(s[c[0]]?.[1] || 0, Math.round(c[1]))];
+    }
+    if (s.ac && s.ac[1] > 22) s.ac[1] = 22;
+    s._l.push(l); if (s.ac || s.dc) je.set(k, s);
+  }
+  return [...je.values()];
+}
+
 export function auswerten(stationen, meldungen, register, tarife, heute) {
-  const T = new Map(tarife.map(t => [t.original_id, tarif(t)])), { treffer, offen } = zuordnen(stationen, meldungen, register), G = {};
+  const T = new Map(tarife.map(t => [t.original_id, tarif(t)])), { treffer, offen } = zuordnen(stationen, meldungen, register), G = {}, dazu = neue(offen, stationen);
+  for (const s of dazu) { for (const l of s._l) treffer.push([l, s, 1]); delete s._l }
   for (const [l, s, sicher] of treffer) {
     const g = G[s.id] ??= { ac: null, dc: null, block: {}, start: {}, am: heute, sicher, orte: [] };
     g.orte.push(l.id); g.sicher = Math.min(g.sicher, sicher);
@@ -83,7 +109,7 @@ export function auswerten(stationen, meldungen, register, tarife, heute) {
     }
   }
   for (const g of Object.values(G)) for (const k of ['block', 'start']) if (!Object.keys(g[k]).length) delete g[k];
-  return { G, offen };
+  return { G, offen, dazu };
 }
 
 // Regeln der Schnittstelle: Abfragen ab 500 Einträgen oder mit offset sind begrenzt, bei 429 später erneut fragen.

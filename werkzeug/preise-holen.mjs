@@ -70,17 +70,18 @@ export function eintragen(P, werte, heute) {
 }
 
 // Gemeldete Preise übernehmen. Fehlt plötzlich mehr als die Hälfte, bleibt der alte Stand.
-export function gemeldet(P, neu, heute) {
+export function gemeldet(P, neu, heute, dazu = []) {
   const n = g => Object.values(g || {}).filter(x => x.ac || x.dc).length, alt = n(P.gemeldet), jetzt = n(neu);
   if (!jetzt || jetzt < alt / 2) throw new Error(`nur ${jetzt} statt ${alt} Säulen mit Preis`);
   P.gemeldet = Object.fromEntries(Object.entries(neu).sort(([a], [b]) => a.localeCompare(b)));
+  P.neu = dazu.sort((a, b) => a.id.localeCompare(b.id));
   P.abruf['Betreiber-Meldungen'] = { ok: true, am: heute }; P.geprueft = heute; hinweise(P, heute);
   return `${jetzt} Säulen mit Preis`;
 }
 
 function schreiben(P) {
   const J = JSON.stringify, z = o => Object.entries(o).map(([k, v]) => `    ${J(k)}: ${J(v)}`).join(',\n');
-  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "gemeldet": {\n${z(P.gemeldet || {})}\n  },\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
+  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "gemeldet": {\n${z(P.gemeldet || {})}\n  },\n  "neu": [\n${(P.neu || []).map(s => '    ' + J(s)).join(',\n')}\n  ],\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
 }
 
 export async function lauf(P, holen, heute) {
@@ -123,8 +124,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const box = {}; new Function('window', fs.readFileSync(fileURLToPath(new URL('../seite/daten.js', import.meta.url)), 'utf8'))(box);
     const r = await offeneDaten(box.DATEN.stations, async url => JSON.parse(await holen(url, 180000)), heute);
-    zeilen.push(`✓ Betreiber-Meldungen: ${gemeldet(P, r.G, heute)}, ${Object.keys(r.G).length} zugeordnet (Meldungen, Register, Tarife: ${r.zahl.join(', ')})`);
-    zeilen.push('  Gemeldet, aber nicht in unserer Liste: ' + (r.offen.map(l => `${l.operator?.name}, ${l.address}, ${l.city}`).join(' | ') || 'keine'));
+    zeilen.push(`✓ Betreiber-Meldungen: ${gemeldet(P, r.G, heute, r.dazu)}, ${Object.keys(r.G).length} zugeordnet (Meldungen, Register, Tarife: ${r.zahl.join(', ')})`);
+    zeilen.push('  Neu aufgenommen: ' + (r.dazu.map(s => `${s.op}, ${s.street}, ${s.city}`).join(' | ') || 'keine'));
   } catch (e) {
     const a = P.abruf['Betreiber-Meldungen']; P.abruf['Betreiber-Meldungen'] = { ok: false, am: a?.am ?? null }; hinweise(P, heute);
     zeilen.push(`✗ Betreiber-Meldungen: ${e.message} (alte Preise bleiben)`);

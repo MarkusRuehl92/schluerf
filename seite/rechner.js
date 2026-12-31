@@ -1,12 +1,16 @@
 // Reine Rechenlogik, ohne Oberfläche. Die native App rechnet genauso.
 const Rechner = (() => {
-  // o: {von, bis, verlust in %, kW an der Säule}
+  // o: {von, bis, verlust in %, kW an der Säule}. Mit o.dauer (Minuten) zählt die Zeit statt „bis“.
   function ladung(car, o) {
+    const kw = Math.max(1, Math.min(o.saeule, o.auto)), rest = 1 - o.verlust / 100;
+    if (o.dauer) {
+      const brutto = Math.min(car.net * (100 - o.von) / 100 / rest, kw * o.dauer / 60 / 1.05), netto = brutto * rest;
+      return { netto, brutto, verlust: brutto - netto, kw, min: brutto / kw * 63, steht: o.dauer, bis: o.von + netto / car.net * 100 };
+    }
     const netto = car.net * Math.max(0, o.bis - o.von) / 100;
-    const brutto = netto / (1 - o.verlust / 100);
-    const kw = Math.max(1, Math.min(o.saeule, o.auto));
+    const brutto = netto / rest;
     const min = brutto / kw * 60 * 1.05; // 5 % Zuschlag, weil die Leistung gegen Ende sinkt
-    return { netto, brutto, verlust: brutto - netto, kw, min };
+    return { netto, brutto, verlust: brutto - netto, kw, min, steht: min, bis: o.bis };
   }
   function block(b, min) {
     if (!b || min <= b[0]) return 0;
@@ -23,12 +27,12 @@ const Rechner = (() => {
   function wege(st, typ, L, cards, o) {
     const r = []; // stufe: 0 = kostenlos, 1 = Karte kostet einmalig, 2 = Grundgebühr
     const add = (id, name, p, fee, b, x) => {
-      const bl = block(b && b[typ], L.min), g = fee / Math.max(1, o.proMonat);
-      r.push({ id, name, p, strom: L.brutto * p[1], block: bl, grund: g, summe: L.brutto * p[1] + bl + g, ...x });
+      const bl = block(b && b[typ], L.steht), g = fee / Math.max(1, o.proMonat), start = x.start || 0;
+      r.push({ id, name, p, strom: L.brutto * p[1], block: bl, grund: g, summe: L.brutto * p[1] + bl + g + start, ...x });
     };
-    const own = o.preis && o.preis[st.id + typ];
+    const e = o.preis && o.preis[st.id + typ], own = e && (e.p || e), info = st.info?.[typ] || {};
     const ad = own ? [own, own] : typ === 'ac' ? st.pa : st.pd;
-    if (ad) add('adhoc', 'Ohne Karte', ad, 0, null, { stufe: 0, sure: own ? 1 : st.sure, own: !!own });
+    if (ad) add('adhoc', 'Ohne Karte', ad, 0, { [typ]: info.block }, { stufe: 0, sure: own ? 1 : info.sicher, own: !!own, am: own ? e.am : info.am, start: info.start });
     for (const c of cards) {
       const p = c.eigen ? c.roam[typ] : kartenpreis(c, st, typ);
       if (!p) continue;

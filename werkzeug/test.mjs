@@ -38,7 +38,11 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   const S = [st('1', 'Stadtwerke Weiden', 'sww', 'Dr.-Pfleger-Straße 15', 49.1), st('2', 'Praxis Muster', 'small', 'Hauptstr. 5', 49.2), st('3', 'EnBW', 'enbw', 'Ring 1', 49.3), st('4', 'Tesla Supercharger', 'tesla', 'Keplerstraße 1', 49.4), st('5', 'Hotel A', 'small', 'Weg 9', 49.5)];
   const { G, offen } = auswerten(S, [lo('a', 'SW WEIDEN RATHAUS', 'ChargePoint', 'Dr.-Pfleger-Straße 15 E-Parkplatz', 49.1001, 'DECPIE1*1', ['t']), lo('b', 'Ladestation', 'Betreiber GmbH', 'Hauptstraße 5', 49.2, 'DE*X*1', ['t']), lo('c', 'Shell Keplerstrasse', 'Shell Recharge', 'Keplerstraße 1', 49.4, 'DE*SHL*1', ['t']), lo('d', 'Irgendwas', 'Plattform', 'ganz anders 7', 49.5, 'DE*HOT*E7*1', ['t']), lo('e', 'ACHTUNG: Private Ladestation', 'EnBW', 'Ring 1', 49.3, 'DE*P*1', ['t'])],
     [{ original_id: '5', coordinates: { lat: 49.5, lon: 12 }, evses: [{ evse_id: 'DE*HOT*E7*1' }] }], [tf([{ price_components: [c('ENERGY', .5)] }], { original_id: 't' })], '2027-01-04');
-  assert.deepEqual(Object.keys(G), ['1', '2', '5']); assert.equal(G[1].sicher, 1); assert.equal(G[2].sicher, 0); assert.equal(G[5].sicher, 1); assert.deepEqual(G[1].ac, [.5, .5]); assert.deepEqual(offen.map(l => l.id), ['c']);
-  const Q = lade(); Q.gemeldet = {}; gemeldet(Q, G, '2027-01-04'); assert.throws(() => gemeldet(Q, { 1: G[1] }, '2027-01-05')); assert.equal(Object.keys(Q.gemeldet).length, 3);
+  assert.deepEqual(Object.keys(G).filter(i => i < 9), ['1', '2', '5']); assert.equal(G[1].sicher, 1); assert.equal(G[2].sicher, 0); assert.equal(G[5].sicher, 1); assert.deepEqual(G[1].ac, [.5, .5]); assert.deepEqual(offen.map(l => l.id), ['c']);
+  const Q = lade(); Q.gemeldet = {}; gemeldet(Q, G, '2027-01-04'); assert.throws(() => gemeldet(Q, { 1: G[1] }, '2027-01-05')); assert.equal(Object.keys(Q.gemeldet).length, Object.keys(G).length);
+  // Neue Säule im Umkreis wird aufgenommen, doppelte Einträge werden zusammengefasst, weit entfernte nicht
+  const zob = lo('z', 'SW WEIDEN ZOB', 'ChargePoint', '20 Leibnizstraße', 49.6768, 'DE*Z*1', ['t'], { original_id: 'z1' }); zob.coordinates.lon = 12.156; const zob2 = { ...zob, original_id: 'z2', evses: [{ ...zob.evses[0], evse_id: 'DE*Z*2' }] };
+  const r = auswerten(S, [zob, zob2, lo('w', 'Weit', 'Fern GmbH', 'Fernweg 1', 48, 'DE*W*1', ['t'])], [], [tf([{ price_components: [c('ENERGY', .5)] }], { original_id: 't' })], '2027-01-04');
+  assert.equal(r.dazu.length, 1); assert.equal(r.dazu[0].op, 'Stadtwerke Weiden'); assert.equal(r.dazu[0].street, 'Leibnizstraße 20'); assert.equal(r.dazu[0].ac[0], 2); assert.deepEqual(r.G['m-z1'].ac, [.5, .5]);
 }
 console.log('Alle Prüfungen bestanden');
