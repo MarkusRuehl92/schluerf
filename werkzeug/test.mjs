@@ -73,4 +73,16 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   r = am('2027-01-01'); assert.equal(r.l.p[1], .42); assert(!r.l.akt); assert.deepEqual(r.v.p, [.44, .49]); assert(!r.v.akt); assert.equal(r.n, 0);
   assert.equal(am('2027-01-02', '2027-01-01').l.p[1], .44); // geprüfter Kartenpreis geht vor
 }
+// Eingetragene Aktionen: vollständig, plausibel und wirklich einer Säule und Karte zuzuordnen
+{
+  const P = JSON.parse(fs.readFileSync(new URL('../seite/preise.json', import.meta.url))), window = {}; new Function('window', fs.readFileSync(new URL('../seite/daten.js', import.meta.url), 'utf8'))(window);
+  const S = [...window.DATEN.stations, ...(P.neu || [])], tag = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(new Date(d)), gut = p => p >= .05 && p <= 1.5, ids = new Set();
+  for (const a of P.aktionen || []) {
+    const m = 'Aktion ' + a.id + ': '; assert(a.id && !ids.has(a.id), m + 'id fehlt oder doppelt'); ids.add(a.id);
+    assert(a.titel && ['ac', 'dc'].includes(a.typ) && tag(a.von) && tag(a.am), m + 'titel, typ, von oder am'); assert(a.still || tag(a.bis) && a.bis >= a.von, m + 'bis fehlt oder liegt vor von');
+    assert(a.still || a.text && /^https:\/\//.test(a.url), m + 'text oder url'); assert(!a.netz !== !a.op, m + 'genau eins von netz und op');
+    assert(!a.karten || a.netz, m + 'karten nur mit netz'); for (const [k, p] of Object.entries(a.karten || {})) assert(P.karten.some(c => c.id === k) && gut(p), m + 'Karte ' + k);
+    assert(a.preis == null || gut(a.preis), m + 'preis'); if (!a.still && !S.some(s => (a.netz ? s.net === a.netz : s.op === a.op) && s[a.typ])) console.log('Hinweis: ' + m + 'passt zu keiner Säule');
+  }
+}
 console.log('Alle Prüfungen bestanden');
