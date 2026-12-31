@@ -60,7 +60,7 @@ export function zuordnen(stationen, meldungen, register) {
     let s = (l.evses || []).map(e => perEvse.get(evse(e.evse_id))).find(Boolean), sicher = 1;
     s ||= nah(l, 300).find(x => passt(x) && gleicherBetreiber(l, x));
     if (!s) { // gleiche Adresse, aber anders benannter Betreiber: nur bei Eindeutigkeit und als unsicher
-      const k = nah(l, 800).filter(x => passt(x) && strasse(x.street) === strasse(l.address));
+      const k = nah(l, 3000).filter(x => passt(x) && strasse(x.street) === strasse(l.address) && (!l.postal_code || !x.zip || l.postal_code === x.zip));
       if (k.length === 1 && nr(l.address) && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = 0 }
     }
     if (!s) { // steht fast genau dort, nur die Schreibweise weicht ab

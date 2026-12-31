@@ -7,7 +7,7 @@
   D.alt = am => { const t = tage(am); return t == null || t > 45 };
   D.tag = am => am ? am.split('-').reverse().join('.') : 'unbekannt';
   for (const s of D.stations) {
-    const g = G[s.id], p = P.einzeln[s.id] || P.betreiber[s.op] || {}; s.info = {}; if (s.ac && s.ac[1] > 43) s.ac = [s.ac[0], 22]; /* Register nennt dort die Leistung der ganzen Säule */ s.live = g?.orte || [];
+    const g = G[s.id], p = P.einzeln[s.id] || P.betreiber[s.op] || {}; s.info = {}; if (s.ac && s.ac[1] > 43) s.ac = [s.ac[0], 22]; /* Register nennt dort die Leistung der ganzen Säule */ s.live = g?.orte || []; s.hinweis = P.einzeln[s.id]?.hinweis || '';
     for (const [typ, feld] of [['ac', 'pa'], ['dc', 'pd']]) {
       s[feld] = null; if (!s[typ]) continue;
       if (g?.[typ]) { s[feld] = g[typ]; s.info[typ] = { quelle: 'vom Betreiber gemeldet', am: g.am, sicher: g.sicher, block: g.block?.[typ] || null, start: g.start?.[typ] || 0 } }

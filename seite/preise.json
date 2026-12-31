@@ -48,7 +48,15 @@
     "1042528": {"ac":[0.63,0.63],"dc":null,"quelle":"LadeSofort","sicher":1,"ort":"Energielösung, Pfarrgasse 15, Vohenstrauß","am":"2026-12-31"},
     "1117355": {"ac":null,"dc":null,"quelle":"","sicher":0,"ort":"eCharge Hardy Barth, Frohnbergstr. 18, Sulzbach-Rosenberg","am":null},
     "1153051": {"ac":null,"dc":[0.42,0.42],"quelle":"LadeSofort","sicher":1,"ort":"ALDI SÜD, Neustädter Str. 47, Weiden i.d.OPf.","am":"2026-12-31"},
-    "1160926": {"ac":null,"dc":[0.66,0.77],"quelle":"LadeSofort","sicher":1,"ort":"EnBW, Köferinger Straße 2, Amberg","am":"2026-12-31"}
+    "1160926": {"ac":null,"dc":[0.66,0.77],"quelle":"LadeSofort","sicher":1,"ort":"EnBW, Köferinger Straße 2, Amberg","am":"2026-12-31"},
+    "1128465": {"ac":[0.55,0.55],"dc":null,"quelle":"EDEKA-Bezahlseite für diese Säule","sicher":1,"am":"2026-12-31","ort":"Edeka Wiesmeth, Ensdorf"},
+    "1066727": {"ac":null,"dc":[0.48,0.48],"quelle":"LadeSofort","sicher":1,"am":"2026-08-08","ort":"Edeka Kunert, Sulzbach-Rosenberg"},
+    "1131207": {"ac":[0.55,0.55],"dc":null,"quelle":"adhocladen.de, ohne Datum","sicher":0,"am":null,"ort":"Richter+Frenzel, Weiden"},
+    "1110008": {"ac":[0.46,0.46],"dc":null,"quelle":"wie die Nachbarsäule des Betreibers","sicher":0,"am":"2026-12-31","ort":"Staatsgüter Almesbach, Weiden"},
+    "1093092": {"ac":[0.79,0.79],"dc":null,"quelle":"wie Stadtwerke Amberg an derselben Adresse","sicher":0,"am":null,"ort":"Rathaus Altenstadt"},
+    "1093093": {"ac":null,"dc":null,"quelle":"","sicher":0,"am":null,"ort":"Bahnhof Altenstadt","hinweis":"Laut GoingElectric und Chargemap nicht betriebsbereit. Die Gemeinde führt sie nicht mehr als Autoladesäule."},
+    "1102282": {"ac":null,"dc":null,"quelle":"","sicher":0,"am":null,"ort":"Zur Post Kümmersbruck","hinweis":"Öffentliche Säule auf dem Hotelparkplatz, Zahlung mit Girokarte, keine Standgebühr. Den Preis nennt das Hotel unter 09621 7886464."},
+    "1011565": {"ac":[0.53,0.53],"dc":null,"quelle":"adhocladen.de, ohne Datum","sicher":0,"am":null,"ort":"Comfortcharge, Weiden"}
   },
   "gemeldet": {
     "1006092": {"ac":[0.52,0.52],"dc":null,"am":"2026-12-31","sicher":1,"orte":["354326"]},
