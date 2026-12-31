@@ -12,6 +12,9 @@ const lade = () => ({ ...JSON.parse(fs.readFileSync(new URL('../seite/preise.jso
 const u = Object.fromEntries(QUELLEN.map(q => [q.url, S[q.name]])), k = (P, id) => P.karten.find(x => x.id === id);
 let P = lade(), z = await lauf(P, async x => u[x], '2027-01-04'); console.log(z.join('\n'));
 assert.deepEqual(k(P, 'lidlplus').nets.lidl, { ac: [.29, .29], dc: [.44, .44] }); assert.deepEqual(P.betreiber.Kaufland.ac, [.48, .48]); assert.deepEqual(k(P, 'lvp-p').roam.ac, [.66, .66]); assert.deepEqual(k(P, 'swm-k').roam, { ac: [.54, .54], dc: [.74, .74] }); assert.equal(P.geprueft, '2027-01-04'); assert(z.every(x => x[0] === '✓'));
+// Eine Quelle fällt aus: Datum bleibt aktuell, nach 14 Tagen steht sie im Hinweis
+P = lade(); P.abruf = { 'Lidl Plus': { ok: true, am: '2026-12-31' } }; const ohne = async x => { if (x.includes('lidl')) throw new Error('weg'); return u[x] };
+await lauf(P, ohne, '2027-01-04'); assert.equal(P.geprueft, '2027-01-04'); assert.equal(P.hinweis, ''); await lauf(P, ohne, '2027-01-18'); assert.match(P.hinweis, /Lidl Plus \(zuletzt 31\.12\.2026\)/); assert.deepEqual(k(P, 'lidlplus').nets.lidl.ac, lade().karten.find(x => x.id === 'lidlplus').nets.lidl.ac);
 // Text nur im Skript
 P = lade(); await lauf(P, async x => u[x] === S['Lidl Plus'] ? '<script>{"t":"\\u003cp\\u003eKilowattstunde mit Lidl Plus beträgt: AC: 0,28€ DC: 0,43€"}</script>' : u[x], '2027-01-04'); assert.deepEqual(k(P, 'lidlplus').nets.lidl.ac, [.28, .28]);
 // Seite umgebaut oder Unsinn: alter Preis und altes Datum bleiben

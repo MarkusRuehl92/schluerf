@@ -13,11 +13,11 @@ const ab = (t, wort) => { const i = t.search(new RegExp(wort, 'i')); if (i < 0) 
 
 // ziel: Pfad in preise.json. „karte:id/netz/art“, „karte:id/*/art“ (fremde Säulen) oder „betreiber:Name/art“
 export const QUELLEN = [
-  { name: 'Lidl Plus', url: 'https://www.lidl.de/c/e-ladesaeulen/s10007751', wichtig: true, lesen: t => {
+  { name: 'Lidl Plus', url: 'https://www.lidl.de/c/e-ladesaeulen/s10007751', notiz: ['lidlplus', 'Kostenlos, mit Lidl Pay. Gilt an Lidl-Säulen und nur zu den Öffnungszeiten.'], lesen: t => {
     const a = ab(t, 'mit Lidl Plus beträgt');
     return { 'karte:lidlplus/lidl/ac': lies(a, 'AC:\\s*' + EUR), 'karte:lidlplus/lidl/dc': lies(a, 'DC:\\s*' + EUR) };
   } },
-  { name: 'Kaufland', url: 'https://filiale.kaufland.de/service/e-ladestationen.html', wichtig: true, lesen: t => {
+  { name: 'Kaufland', url: 'https://filiale.kaufland.de/service/e-ladestationen.html', notiz: ['kauflandapp', 'Kostenlos, mit Kaufland Card und Kaufland Pay. Gilt an Kaufland-Säulen.'], lesen: t => {
     const a = ab(t, 'kostet der Ladevorgang mit der Kaufland-App'), b = ab(t, 'kostet der Ad-hoc-Ladevorgang');
     return { 'karte:kauflandapp/kaufland/ac': lies(a, '\\bAC:\\s*' + EUR), 'karte:kauflandapp/kaufland/dc': lies(a, '\\bDC:\\s*' + EUR), 'betreiber:Kaufland/ac': lies(b, '\\bAC:\\s*' + EUR), 'betreiber:Kaufland/dc': lies(b, '\\bDC:\\s*' + EUR) };
   } },
@@ -74,24 +74,24 @@ function schreiben(P) {
 }
 
 export async function lauf(P, holen, heute) {
-  const zeilen = []; let wichtigOk = true;
+  const zeilen = []; let gelesen = 0;
   for (const q of QUELLEN) {
     try {
       const html = await holen(q.url);
       let w; try { w = q.lesen(alsText(html)) } catch { w = q.lesen(alsRohtext(html)) }
       const log = eintragen(P, w, heute);
-      P.abruf[q.name] = { ok: true, am: heute };
+      P.abruf[q.name] = { ok: true, am: heute }; gelesen++;
+      if (q.notiz) P.karten.find(k => k.id === q.notiz[0]).note = q.notiz[1];
       zeilen.push(`✓ ${q.name}: ${log.length ? log.join('; ') : 'unverändert'}`);
     } catch (e) {
-      P.abruf[q.name] = { ok: false, am: P.abruf[q.name]?.ok ? P.abruf[q.name].am : P.abruf[q.name]?.am ?? null };
-      if (q.wichtig) wichtigOk = false;
-      zeilen.push(`✗ ${q.name}: ${e.message} (alter Preis bleibt)`);
+      P.abruf[q.name] = { ok: false, am: P.abruf[q.name]?.am ?? null };
+      zeilen.push(`✗ ${q.name}: ${e.message}${e.cause ? ' [' + (e.cause.code || e.cause.message) + ']' : ''} (alter Preis bleibt)`);
     }
   }
-  if (wichtigOk) {
-    P.geprueft = heute; P.hinweis = '';
-    for (const [id, text] of [['lidlplus', 'Kostenlos, mit Lidl Pay. Gilt an Lidl-Säulen und nur zu den Öffnungszeiten.'], ['kauflandapp', 'Kostenlos, mit Kaufland Card und Kaufland Pay. Gilt an Kaufland-Säulen.']]) P.karten.find(k => k.id === id).note = text;
-  }
+  // „Geprüft am“ gilt, wenn die meisten Quellen lesbar waren. Lange nicht lesbare Quellen stehen im Hinweis.
+  if (gelesen >= 4) P.geprueft = heute;
+  const alt = Object.entries(P.abruf).filter(([, a]) => !a.am || (new Date(heute) - new Date(a.am)) / 864e5 > 14);
+  P.hinweis = alt.length ? 'Länger nicht automatisch geprüft: ' + alt.map(([n, a]) => n + (a.am ? ` (zuletzt ${a.am.split('-').reverse().join('.')})` : '')).join(', ') + '.' : '';
   return zeilen;
 }
 
