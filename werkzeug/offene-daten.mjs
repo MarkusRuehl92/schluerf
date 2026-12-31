@@ -85,18 +85,21 @@ export function auswerten(stationen, meldungen, register, tarife, heute) {
   return { G, offen };
 }
 
-// Die Schnittstelle erlaubt etwa eine große Abfrage pro Minute, deshalb Pausen
+// Regeln der Schnittstelle: Abfragen ab 500 Einträgen oder mit offset sind begrenzt, bei 429 später erneut fragen.
+// Deshalb kleine Abfragen für die Region, nacheinander, und Geduld bei Andrang.
 const warte = s => new Promise(ok => setTimeout(ok, s * 1000));
-export async function offeneDaten(stationen, holeJson, heute, pause = 65) {
-  let erste = true;
+export async function offeneDaten(stationen, holeJson, heute, pausen = [20, 45, 90, 150, 240]) {
   const hole = async url => {
-    for (let versuch = 0; ; versuch++) {
-      if (!erste) await warte(pause);
-      erste = false;
-      try { return await holeJson(url) } catch (e) { if (!/429/.test(e.message) || versuch >= 2) throw e; await warte(pause) }
+    for (let i = 0; ; i++) {
+      try { return await holeJson(url) } catch (e) { if (!/429|50\d|timeout|aborted/i.test(e.message) || i >= pausen.length) throw new Error(e.message + ' bei ' + url.replace(API, '').slice(0, 70)); await warte(pausen[i]) }
     }
   };
-  const alle = async (pfad, n) => { const r = []; for (;;) { const j = await hole(`${API}/${pfad}limit=${n}&offset=${r.length}`); r.push(...j.items); if (!j.items.length || r.length >= j.total_count) return r } };
-  const meldungen = await alle(`locations?${FELD}&exclude_source_uid=bnetza_api&`, 5000), register = await alle(`locations?${FELD}&source_uid=bnetza_api&`, 5000), tarife = await alle('tariffs?', 1000);
+  const alle = async pfad => {
+    let j = await hole(`${API}/${pfad}&limit=499`); if (j.total_count <= j.items.length) return j.items;
+    const r = []; do { j = await hole(`${API}/${pfad}&limit=1000${r.length ? '&offset=' + r.length : ''}`); r.push(...j.items); await warte(pausen.length ? 2 : 0) } while (j.items.length && r.length < j.total_count);
+    return r;
+  };
+  const meldungen = await alle(`locations?${FELD}&exclude_source_uid=bnetza_api`), register = await alle(`locations?${FELD}&source_uid=bnetza_api`), tarife = [];
+  for (const q of new Set(meldungen.map(l => l.source))) tarife.push(...await alle(`tariffs?source_uid=${q}`));
   return { ...auswerten(stationen, meldungen, register, tarife, heute), zahl: [meldungen.length, register.length, tarife.length] };
 }
