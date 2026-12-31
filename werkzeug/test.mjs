@@ -1,5 +1,5 @@
 // Prüft das Auslesen an nachgebauten Seitenausschnitten: node werkzeug/test.mjs
-import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten } from './offene-daten.mjs';
+import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, schreiben, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten } from './offene-daten.mjs'; import { lesen, suchen, senkungen } from './aktionen.mjs';
 const S = {
   'Lidl Plus': '<p>Der Discount-Preis je Kilowattstunde mit Lidl Plus betr&auml;gt:</p><p><b>AC:</b> 0,29€ je kWh</p><p>DC: 0,44&nbsp;€ je kWh</p><p>HPC: 0,47€ je kWh</p>',
   'Kaufland': '<p>für 27 Cent/kWh (AC)</p><h3>Wie viel kostet der Ladevorgang mit der Kaufland-App?</h3><li>AC: 0,29 Euro je kWh</li><li>DC: 0,44 Euro je kWh</li><li>HPC: 0,47 Euro</li><h3>Wie viel kostet der Ad-hoc-Ladevorgang?</h3><li>AC: 0,48 Euro je kWh</li><li>DC: 0,55 Euro je kWh</li>',
@@ -44,5 +44,33 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   const zob = lo('z', 'SW WEIDEN ZOB', 'ChargePoint', '20 Leibnizstraße', 49.6768, 'DE*Z*1', ['t'], { original_id: 'z1' }); zob.coordinates.lon = 12.156; const zob2 = { ...zob, original_id: 'z2', evses: [{ ...zob.evses[0], evse_id: 'DE*Z*2' }] };
   const r = auswerten(S, [zob, zob2, lo('w', 'Weit', 'Fern GmbH', 'Fernweg 1', 48, 'DE*W*1', ['t'])], [], [tf([{ price_components: [c('ENERGY', .5)] }], { original_id: 't' })], '2027-01-04');
   assert.equal(r.dazu.length, 1); assert.equal(r.dazu[0].op, 'Stadtwerke Weiden'); assert.equal(r.dazu[0].street, 'Leibnizstraße 20'); assert.equal(r.dazu[0].ac[0], 2); assert.deepEqual(r.G['m-z1'].ac, [.5, .5]);
+}
+// Aktionssuche: nur Schlagzeilen zu Laden, Aktion und einem Anbieter von hier
+{
+  const it = (t, d = 'Tue, 29 Dec 2026 10:00:00 +0000', l = 'https://x.de/' + encodeURIComponent(t)) => `<item><title><![CDATA[${t}]]></title><link>${l}</link><pubDate>${d}</pubDate></item>`;
+  const ja = ['Lidl: E-Autos im Dezember für 27 Cent pro kWh laden', 'Vattenfall: Schnellladen zu Weihnachten für 0,39 €/kWh', 'Ladepreise: MAINGAU-Aktion bei IONITY, EnBW ad hoc günstiger', 'Kaufland senkt E-Auto-Ladepreise ab Januar 2027', 'Netto &#038; Vattenfall: Weihnachts-Rabatt beim Schnellladen'];
+  const nein = ['Ladepflicht für Gebäude: Das ändert sich ab 1. Januar 2027', 'BYD Seal oder Tesla Model 3: Die Daten im Vergleich', 'Tesla senkt Preise für das Model Y', 'Lidl verkauft Balkonkraftwerk günstiger', 'EnBW erhöht Ladepreise', 'Neujahrsladen in Wiesbaden: Ladestrom für 27 Cent', 'Tesla Model 3: Neuwagen mit V2L, Ladekabel gratis'];
+  const xml = '<rss><channel>' + [...ja, ...nein].map(t => it(t)).join('') + it('Lidl Aktion Ladestrom', undefined, 'javascript:alert(1)') + '</channel></rss>';
+  assert.deepEqual(lesen(xml, 'x').funde.map(f => f.titel), ja.map(t => t.replace('&#038;', '&'))); assert.throws(() => lesen('<html>', 'x'));
+  const P = lade(); P.funde = [{ titel: 'alt', url: 'https://x.de/a', am: '2026-11-01' }, { titel: 'jung', url: 'https://x.de/b', am: '2026-12-20' }]; P.aktionen = [{ id: 'weg', bis: '2026-11-01' }, { id: 'da', bis: '2027-01-14' }, { id: 'immer' }];
+  await suchen(P, async () => xml, '2026-12-31'); assert.equal(P.funde.length, 6); assert.deepEqual(P.aktionen.map(a => a.id), ['da', 'immer']); assert(P.abruf.Aktionssuche.ok);
+  await suchen(P, async () => { throw new Error('weg') }, '2027-01-01'); assert.equal(P.funde.length, 6); assert.deepEqual(P.abruf.Aktionssuche, { ok: false, am: '2026-12-31' });
+  const Z = JSON.parse(schreiben(P)); assert.equal(Z.funde.length, 6); assert.equal(Z.aktionen.length, 2);
+  // Senkung wird gemerkt, bleibt 30 Tage stehen und endet, wenn der Preis wieder steigt
+  const a = { 1: { dc: [.49, .49] } }, b = { 1: { dc: [.39, .39] } }, c2 = { 1: { dc: [.39, .39] } }, d = { 1: { dc: [.49, .49] } }, e = { 1: { dc: [.39, .39] } }, w = { 1: { dc: [.47, .47] } };
+  senkungen(a, b, '2027-01-02'); assert.deepEqual(b[1].vor, { dc: [.49, '2027-01-02'] }); senkungen(b, c2, '2027-01-20'); assert.deepEqual(c2[1].vor, b[1].vor); senkungen(c2, d, '2027-01-21'); assert(!d[1].vor); senkungen(b, e, '2027-02-20'); assert(!e[1].vor); senkungen(a, w, '2027-01-02'); assert(!w[1].vor);
+}
+// In der App: Aktion gilt nur im Zeitraum, dauerhafte Änderung bis zur nächsten Prüfung der Karte
+{
+  const code = ['verbinden', 'rechner'].map(n => fs.readFileSync(new URL(`../seite/${n}.js`, import.meta.url), 'utf8').replace(/^if \(typeof module.*$/m, ''));
+  const am = (tag, cam = '2026-12-31') => {
+    const st = (id, op, net) => ({ id, op, net, lat: 49, lon: 12, ac: [1, 22], dc: [1, 150] }), window = { DATEN: { stations: [st('l', 'Lidl', 'lidl'), st('v', 'Vatt', 'small')] }, PREISE: { einzeln: {}, betreiber: {}, gemeldet: { v: { dc: [.39, .39], am: '2026-12-31', sicher: 1, orte: [] } }, karten: [{ id: 'k', name: 'K', fee: 0, once: 0, am: cam, block: null, nets: { lidl: { ac: [.29, .29], dc: [.44, .44] } }, roam: null }],
+      aktionen: [{ id: '1', titel: 't', netz: 'lidl', typ: 'dc', karten: { k: .27 }, von: '2026-12-01', bis: '2026-12-31' }, { id: '2', titel: 't', op: 'Vatt', typ: 'dc', preis: .39, danach: [.44, .49], von: '2026-12-14', bis: '2026-12-31' }, { id: '3', netz: 'lidl', typ: 'dc', karten: { k: .42 }, still: 1, von: '2027-01-01' }] } };
+    class Zeit extends Date { constructor(...x) { x.length ? super(...x) : super(tag + 'T12:00') } }
+    return new Function('window', 'Date', code.join('\n') + ';const D=window.DATEN,w=s=>Rechner.wege(s,"dc",Rechner.ladung({net:58},{von:20,bis:80,verlust:5,saeule:150,auto:100}),D.cards,{proMonat:4})[0];return{l:w(D.stations[0]),v:w(D.stations[1]),n:D.aktionen.length}')(window, Zeit);
+  };
+  let r = am('2026-12-31'); assert.equal(r.l.p[1], .27); assert.equal(r.l.akt.id, '1'); assert.equal(r.v.p[1], .39); assert.equal(r.v.akt.id, '2'); assert.equal(r.n, 2);
+  r = am('2027-01-01'); assert.equal(r.l.p[1], .42); assert(!r.l.akt); assert.deepEqual(r.v.p, [.44, .49]); assert(!r.v.akt); assert.equal(r.n, 0);
+  assert.equal(am('2027-01-02', '2027-01-01').l.p[1], .44); // geprüfter Kartenpreis geht vor
 }
 console.log('Alle Prüfungen bestanden');

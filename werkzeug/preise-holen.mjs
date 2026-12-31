@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { offeneDaten } from './offene-daten.mjs';
+import { suchen, senkungen } from './aktionen.mjs';
 
 const DATEI = fileURLToPath(new URL('../seite/preise.json', import.meta.url));
 const zahl = s => Math.round(parseFloat(s.replace(',', '.')) * 100) / 100;
@@ -73,15 +74,16 @@ export function eintragen(P, werte, heute) {
 export function gemeldet(P, neu, heute, dazu = []) {
   const n = g => Object.values(g || {}).filter(x => x.ac || x.dc).length, alt = n(P.gemeldet), jetzt = n(neu);
   if (!jetzt || jetzt < alt / 2) throw new Error(`nur ${jetzt} statt ${alt} Säulen mit Preis`);
+  senkungen(P.gemeldet, neu, heute);
   P.gemeldet = Object.fromEntries(Object.entries(neu).sort(([a], [b]) => a.localeCompare(b)));
   P.neu = dazu.sort((a, b) => a.id.localeCompare(b.id));
   P.abruf['Betreiber-Meldungen'] = { ok: true, am: heute }; P.geprueft = heute; hinweise(P, heute);
   return `${jetzt} Säulen mit Preis`;
 }
 
-function schreiben(P) {
+export function schreiben(P) {
   const J = JSON.stringify, z = o => Object.entries(o).map(([k, v]) => `    ${J(k)}: ${J(v)}`).join(',\n');
-  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "gemeldet": {\n${z(P.gemeldet || {})}\n  },\n  "neu": [\n${(P.neu || []).map(s => '    ' + J(s)).join(',\n')}\n  ],\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
+  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "gemeldet": {\n${z(P.gemeldet || {})}\n  },\n  "neu": [\n${(P.neu || []).map(s => '    ' + J(s)).join(',\n')}\n  ],\n  "aktionen": [\n${(P.aktionen || []).map(a => '    ' + J(a)).join(',\n')}\n  ],\n  "funde": [\n${(P.funde || []).map(f => '    ' + J(f)).join(',\n')}\n  ],\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
 }
 
 export async function lauf(P, holen, heute) {
@@ -130,6 +132,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const a = P.abruf['Betreiber-Meldungen']; P.abruf['Betreiber-Meldungen'] = { ok: false, am: a?.am ?? null }; hinweise(P, heute);
     zeilen.push(`✗ Betreiber-Meldungen: ${e.message} (alte Preise bleiben)`);
   }
+  zeilen.push(...await suchen(P, holen, heute)); hinweise(P, heute); // täglich, weil Feeds nur die letzten Meldungen zeigen
   const neu = schreiben(P); JSON.parse(neu);
   fs.writeFileSync(DATEI, neu);
   console.log(zeilen.join('\n'));

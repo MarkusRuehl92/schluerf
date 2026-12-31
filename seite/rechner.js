@@ -32,12 +32,12 @@ const Rechner = (() => {
     };
     const e = o.preis && o.preis[st.id + typ], own = e && (e.p || e), info = st.info?.[typ] || {};
     const ad = own ? [own, own] : typ === 'ac' ? st.pa : st.pd;
-    if (ad) add('adhoc', 'Ohne Karte', ad, 0, { [typ]: info.block }, { stufe: 0, sure: own ? 1 : info.sicher, own: !!own, am: own ? e.am : info.am, start: info.start });
+    if (ad) add('adhoc', 'Ohne Karte', ad, 0, { [typ]: info.block }, { stufe: 0, sure: own ? 1 : info.sicher, own: !!own, am: own ? e.am : info.am, start: info.start, akt: own ? null : info.akt });
     for (const c of cards) {
       const p = c.eigen ? c.roam[typ] : kartenpreis(c, st, typ);
       if (!p) continue;
       const imNetz = !!c.nets[st.net];
-      add(c.id, c.name, p, c.fee, imNetz && !c.blockOwn ? null : c.block, { card: c, stufe: c.fee ? 2 : c.once ? 1 : 0, bedingung: !!c.need, unsicher: st.net === 'small', sure: 1 });
+      add(c.id, c.name, p, c.fee, imNetz && !c.blockOwn ? null : c.block, { card: c, stufe: c.fee ? 2 : c.once ? 1 : 0, bedingung: !!c.need, unsicher: st.net === 'small', sure: 1, akt: c.akt?.[st.net + typ] });
     }
     return r.sort((a, b) => a.summe - b.summe);
   }
