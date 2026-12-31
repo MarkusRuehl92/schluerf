@@ -44,19 +44,19 @@
     "eCharge Hardy Barth": {"ac":null,"dc":[0.5,0.5],"quelle":"LadeSofort","sicher":1,"am":"2026-12-31"}
   },
   "einzeln": {
+    "1011565": {"ac":[0.53,0.53],"dc":null,"quelle":"adhocladen.de, ohne Datum","sicher":0,"am":null,"ort":"Comfortcharge, Weiden"},
     "1042489": {"ac":[0.63,0.63],"dc":null,"quelle":"LadeSofort","sicher":1,"ort":"Energielösung, Am Rathaus 6, Waldthurn","am":"2026-12-31"},
     "1042528": {"ac":[0.63,0.63],"dc":null,"quelle":"LadeSofort","sicher":1,"ort":"Energielösung, Pfarrgasse 15, Vohenstrauß","am":"2026-12-31"},
-    "1117355": {"ac":null,"dc":null,"quelle":"","sicher":0,"ort":"eCharge Hardy Barth, Frohnbergstr. 18, Sulzbach-Rosenberg","am":null},
-    "1153051": {"ac":null,"dc":[0.42,0.42],"quelle":"LadeSofort","sicher":1,"ort":"ALDI SÜD, Neustädter Str. 47, Weiden i.d.OPf.","am":"2026-12-31"},
-    "1160926": {"ac":null,"dc":[0.66,0.77],"quelle":"LadeSofort","sicher":1,"ort":"EnBW, Köferinger Straße 2, Amberg","am":"2026-12-31"},
-    "1128465": {"ac":[0.55,0.55],"dc":null,"quelle":"EDEKA-Bezahlseite für diese Säule","sicher":1,"am":"2026-12-31","ort":"Edeka Wiesmeth, Ensdorf"},
     "1066727": {"ac":null,"dc":[0.48,0.48],"quelle":"LadeSofort","sicher":1,"am":"2026-08-08","ort":"Edeka Kunert, Sulzbach-Rosenberg"},
-    "1131207": {"ac":[0.55,0.55],"dc":null,"quelle":"adhocladen.de, ohne Datum","sicher":0,"am":null,"ort":"Richter+Frenzel, Weiden"},
-    "1110008": {"ac":[0.46,0.46],"dc":null,"quelle":"wie die Nachbarsäule des Betreibers","sicher":0,"am":"2026-12-31","ort":"Staatsgüter Almesbach, Weiden"},
     "1093092": {"ac":[0.79,0.79],"dc":null,"quelle":"wie Stadtwerke Amberg an derselben Adresse","sicher":0,"am":null,"ort":"Rathaus Altenstadt"},
     "1093093": {"ac":null,"dc":null,"quelle":"","sicher":0,"am":null,"ort":"Bahnhof Altenstadt","hinweis":"Laut GoingElectric und Chargemap nicht betriebsbereit. Die Gemeinde führt sie nicht mehr als Autoladesäule."},
     "1102282": {"ac":null,"dc":null,"quelle":"","sicher":0,"am":null,"ort":"Zur Post Kümmersbruck","hinweis":"Öffentliche Säule auf dem Hotelparkplatz, Zahlung mit Girokarte, keine Standgebühr. Den Preis nennt das Hotel unter 09621 7886464."},
-    "1011565": {"ac":[0.53,0.53],"dc":null,"quelle":"adhocladen.de, ohne Datum","sicher":0,"am":null,"ort":"Comfortcharge, Weiden"}
+    "1110008": {"ac":[0.46,0.46],"dc":null,"quelle":"wie die Nachbarsäule des Betreibers","sicher":0,"am":"2026-12-31","ort":"Staatsgüter Almesbach, Weiden"},
+    "1117355": {"ac":null,"dc":null,"quelle":"","sicher":0,"ort":"eCharge Hardy Barth, Frohnbergstr. 18, Sulzbach-Rosenberg","am":null},
+    "1128465": {"ac":[0.55,0.55],"dc":null,"quelle":"EDEKA-Bezahlseite für diese Säule","sicher":1,"am":"2026-12-31","ort":"Edeka Wiesmeth, Ensdorf"},
+    "1131207": {"ac":[0.55,0.55],"dc":null,"quelle":"adhocladen.de, ohne Datum","sicher":0,"am":null,"ort":"Richter+Frenzel, Weiden"},
+    "1153051": {"ac":null,"dc":[0.42,0.42],"quelle":"LadeSofort","sicher":1,"ort":"ALDI SÜD, Neustädter Str. 47, Weiden i.d.OPf.","am":"2026-12-31"},
+    "1160926": {"ac":null,"dc":[0.66,0.77],"quelle":"LadeSofort","sicher":1,"ort":"EnBW, Köferinger Straße 2, Amberg","am":"2026-12-31"}
   },
   "gemeldet": {
     "1006092": {"ac":[0.52,0.52],"dc":null,"am":"2026-12-31","sicher":1,"orte":["354326"]},
@@ -90,6 +90,7 @@
     "1074768": {"ac":[0.58,0.58],"dc":null,"am":"2026-12-31","sicher":1,"orte":["322864"]},
     "1074770": {"ac":[0.58,0.58],"dc":null,"am":"2026-12-31","sicher":1,"orte":["403324"]},
     "1076341": {"ac":[0.45,0.45],"dc":null,"am":"2026-12-31","sicher":1,"orte":["320971"]},
+    "1081285": {"ac":[0.65,0.65],"dc":null,"block":{"ac":[120,0.179,null]},"am":"2026-12-31","sicher":0,"orte":["317841"]},
     "1081286": {"ac":[0.65,0.65],"dc":null,"block":{"ac":[120,0.179,null]},"am":"2026-12-31","sicher":1,"orte":["324474"]},
     "1084317": {"ac":[0.65,0.65],"dc":null,"am":"2026-12-31","sicher":0,"orte":["328958"]},
     "1089419": {"ac":[0.52,0.52],"dc":null,"am":"2026-12-31","sicher":1,"orte":["329094"]},
@@ -126,7 +127,6 @@
     "m-Lidl-1b23ac14-140a-4a4a-b9d0-d57d87fae9be": {"ac":[0.48,0.48],"dc":[0.55,0.55],"am":"2026-12-31","sicher":1,"orte":["324266"]},
     "m-Markt Wernberg-Köblitz-79215c1d-52b8-48cc-81bd-040892672fd0": {"ac":[0.65,0.65],"dc":null,"am":"2026-12-31","sicher":1,"orte":["318653"]},
     "m-reev GmbH-396e6041-239e-4ee4-b0f8-74f53cf93d02": {"ac":[0.29,0.29],"dc":null,"am":"2026-12-31","sicher":1,"orte":["395628"]},
-    "m-TotalEnergies-ecfc95ec-551e-4b43-9147-c10d73d43dd3": {"ac":[0.65,0.65],"dc":null,"block":{"ac":[120,0.179,null]},"am":"2026-12-31","sicher":1,"orte":["317841"]},
     "m-Vattenfall InCharge-dc75b128738e812e821e9531f3a54672": {"ac":null,"dc":[0.39,0.39],"am":"2026-12-31","sicher":1,"orte":["399091"]},
     "m-Würth Elektrogroßhandel GmbH & Co.KG-f7169d93-9195-455f-95eb-7216b5e1ceb9": {"ac":[0.65,0.65],"dc":null,"am":"2026-12-31","sicher":1,"orte":["328636"]}
   },
@@ -141,7 +141,6 @@
     {"id":"m-Lidl-1b23ac14-140a-4a4a-b9d0-d57d87fae9be","net":"lidl","op":"Lidl","spot":"Lidl Vilseck","street":"Bahnhofstraße 45","zip":"92249","city":"Vilseck","lat":49.61659,"lon":11.801907,"reg":["Hirschau"],"open":"24/7","ac":[1,11],"dc":[2,60]},
     {"id":"m-Markt Wernberg-Köblitz-79215c1d-52b8-48cc-81bd-040892672fd0","net":"small","op":"Markt Wernberg-Köblitz","spot":"Markt Wernberg-Köblitz","street":"Pfarrer-Schreyer-Straße 17","zip":"92533","city":"Wernberg-Köblitz","lat":49.54251,"lon":12.144775,"reg":["Hirschau","Weiden"],"open":"24/7","ac":[4,22],"dc":null},
     {"id":"m-reev GmbH-396e6041-239e-4ee4-b0f8-74f53cf93d02","net":"small","op":"Betreiber über reev","spot":"elasto GmbH & Co. KG","street":"Franz-Sollfrankstraße 6","zip":"92237","city":"Rosenberg","lat":49.5043,"lon":11.70408,"reg":["Amberg"],"open":"24/7","ac":[16,22],"dc":null},
-    {"id":"m-TotalEnergies-ecfc95ec-551e-4b43-9147-c10d73d43dd3","net":"small","op":"TotalEnergies","spot":"BMW - Autohaus J.B. Lell GmbH & Co. KG","street":"Vilstalstr. 25-29","zip":"92245","city":"Kümmersbruck","lat":49.42624,"lon":11.87433,"reg":["Amberg","Hirschau"],"open":"24/7","ac":[2,11],"dc":null},
     {"id":"m-Vattenfall InCharge-dc75b128738e812e821e9531f3a54672","net":"small","op":"Vattenfall InCharge","spot":"An den Franzosenäckern 2","street":"An den Franzosenäckern 2","zip":"92224","city":"Amberg","lat":49.432455,"lon":11.889232,"reg":["Amberg","Hirschau"],"open":"24/7","ac":null,"dc":[4,200]},
     {"id":"m-Würth Elektrogroßhandel GmbH & Co.KG-f7169d93-9195-455f-95eb-7216b5e1ceb9","net":"small","op":"Würth Elektrogroßhandel GmbH & Co.KG","spot":"FS_110337_MENNEKES_U10176","street":"Wolfringmühle 3","zip":"92269","city":"Fensterbach","lat":49.403762,"lon":12.035562,"reg":["Amberg"],"open":"24/7","ac":[2,22],"dc":null}
   ],
