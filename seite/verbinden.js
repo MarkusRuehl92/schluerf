@@ -11,7 +11,7 @@
     for (const [typ, feld] of [['ac', 'pa'], ['dc', 'pd']]) {
       s[feld] = null; if (!s[typ]) continue;
       if (g?.[typ]) { s[feld] = g[typ]; s.info[typ] = { quelle: 'vom Betreiber gemeldet', am: g.am, sicher: g.sicher, block: g.block?.[typ] || null, start: g.start?.[typ] || 0 } }
-      else if (p[typ]) { s[feld] = p[typ]; s.info[typ] = { quelle: p.quelle, am: p.am, sicher: p.sicher, block: null, start: 0 } }
+      else if (p[typ]) { s[feld] = p[typ]; s.info[typ] = { quelle: p.quelle, am: p.am, sicher: p.sicher, block: p.block?.[typ] || null, start: 0 } }
     }
   }
   const stufe = c => c.fee ? 2 : c.once ? 1 : 0;

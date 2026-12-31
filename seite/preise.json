@@ -51,6 +51,7 @@
     "1093092": {"ac":[0.79,0.79],"dc":null,"quelle":"wie Stadtwerke Amberg an derselben Adresse","sicher":0,"am":null,"ort":"Rathaus Altenstadt"},
     "1093093": {"ac":null,"dc":null,"quelle":"","sicher":0,"am":null,"ort":"Bahnhof Altenstadt","hinweis":"Laut GoingElectric und Chargemap nicht betriebsbereit. Die Gemeinde führt sie nicht mehr als Autoladesäule."},
     "1102282": {"ac":null,"dc":null,"quelle":"","sicher":0,"am":null,"ort":"Zur Post Kümmersbruck","hinweis":"Öffentliche Säule auf dem Hotelparkplatz, Zahlung mit Girokarte, keine Standgebühr. Den Preis nennt das Hotel unter 09621 7886464."},
+    "1109492": {"ac":[0.65,0.65],"dc":null,"quelle":"wie die Nachbarsäule des Autohauses","sicher":0,"am":"2026-12-31","block":{"ac":[120,0.179,null]},"ort":"BMW Lell, Weiden"},
     "1110008": {"ac":[0.46,0.46],"dc":null,"quelle":"wie die Nachbarsäule des Betreibers","sicher":0,"am":"2026-12-31","ort":"Staatsgüter Almesbach, Weiden"},
     "1117355": {"ac":null,"dc":null,"quelle":"","sicher":0,"ort":"eCharge Hardy Barth, Frohnbergstr. 18, Sulzbach-Rosenberg","am":null},
     "1128465": {"ac":[0.55,0.55],"dc":null,"quelle":"EDEKA-Bezahlseite für diese Säule","sicher":1,"am":"2026-12-31","ort":"Edeka Wiesmeth, Ensdorf"},
