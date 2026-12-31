@@ -61,7 +61,7 @@ export function zuordnen(stationen, meldungen, register) {
     s ||= nah(l, 300).find(x => passt(x) && gleicherBetreiber(l, x));
     if (!s) { // gleiche Adresse, aber anders benannter Betreiber: nur bei Eindeutigkeit und als unsicher
       const k = nah(l, 3000).filter(x => passt(x) && strasse(x.street) === strasse(l.address) && (!l.postal_code || !x.zip || l.postal_code === x.zip));
-      if (k.length === 1 && nr(l.address) && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = 0 }
+      if (k.length === 1 && nr(l.address) && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = l.postal_code && l.postal_code === k[0].zip && nr(l.address) === nr(k[0].street) ? 1 : 0 }
     }
     if (!s) { // steht fast genau dort, nur die Schreibweise weicht ab
       const k = nah(l, 40).filter(passt);
