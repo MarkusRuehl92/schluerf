@@ -1,7 +1,14 @@
 {
   "geprueft": "2026-12-31",
   "hinweis": "Bei Lidl und Kaufland gelten schon die Preise ab 01.01.2027.",
-  "abruf": {},
+  "abruf": {
+    "Lidl Plus": {"ok":false,"am":null},
+    "Kaufland": {"ok":true,"am":"2026-12-31"},
+    "EWE Go": {"ok":true,"am":"2026-12-31"},
+    "ADAC e-Charge": {"ok":true,"am":"2026-12-31"},
+    "LadeVerbundPlus": {"ok":true,"am":"2026-12-31"},
+    "Stadtwerke München": {"ok":true,"am":"2026-12-31"}
+  },
   "betreiber": {
     "ALDI SÜD": {"ac":[0.27,0.27],"dc":[0.45,0.45],"quelle":"LadeSofort","sicher":1},
     "Allego": {"ac":[0.6,0.6],"dc":[0.76,0.76],"quelle":"LadeSofort","sicher":1},
@@ -19,7 +26,7 @@
     "Fischer Automobile (Hardy Barth)": {"ac":[0.6,0.6],"dc":[0.6,0.6],"quelle":"LadeSofort","sicher":1},
     "IONITY": {"ac":null,"dc":[0.72,0.72],"quelle":"Ladechef","sicher":1},
     "InAS Amberg-Sulzbach": {"ac":[0.59,0.59],"dc":null,"quelle":"Nutzerangabe von 2025","sicher":0},
-    "Kaufland": {"ac":[0.46,0.46],"dc":[0.53,0.53],"quelle":"Yahoo Nachrichten, Preise ab 01.01.2027","sicher":1},
+    "Kaufland": {"ac":[0.48,0.48],"dc":[0.55,0.55],"quelle":"Anbieterseite, 31.12.2026","sicher":1},
     "Kreiner Energie": {"ac":[0.29,0.36],"dc":null,"quelle":"LadeSofort","sicher":0},
     "Lidl": {"ac":[0.46,0.46],"dc":[0.53,0.53],"quelle":"Yahoo Nachrichten, Preise ab 01.01.2027","sicher":1},
     "Lüdecke": {"ac":[0.28,0.45],"dc":null,"quelle":"LadeSofort","sicher":1},
@@ -44,7 +51,7 @@
   },
   "karten": [
     {"id":"lidlplus","name":"Lidl Plus App","fee":0,"nets":{"lidl":{"ac":[0.27,0.27],"dc":[0.42,0.42]}},"roam":null,"block":null,"blockOwn":true,"need":"","note":"Kostenlos, mit Lidl Pay. Gilt an Lidl-Säulen und nur zu den Öffnungszeiten. Preise ab 01.01.2027, am 31.12.2026 noch 0,29 € AC.","url":"https://www.lidl.de/c/e-ladesaeulen/s10007751","once":0},
-    {"id":"kauflandapp","name":"Kaufland-App","fee":0,"nets":{"kaufland":{"ac":[0.27,0.27],"dc":[0.42,0.42]}},"roam":null,"block":null,"blockOwn":true,"need":"","note":"Kostenlos, mit Kaufland Card und Kaufland Pay. Gilt an Kaufland-Säulen. Preise ab 01.01.2027, am 31.12.2026 noch 0,29 € AC.","url":"https://filiale.kaufland.de/service/e-ladestationen.html","once":0},
+    {"id":"kauflandapp","name":"Kaufland-App","fee":0,"nets":{"kaufland":{"ac":[0.29,0.29],"dc":[0.44,0.44]}},"roam":null,"block":null,"blockOwn":true,"need":"","note":"Kostenlos, mit Kaufland Card und Kaufland Pay. Gilt an Kaufland-Säulen. Preise ab 01.01.2027, am 31.12.2026 noch 0,29 € AC.","url":"https://filiale.kaufland.de/service/e-ladestationen.html","once":0},
     {"id":"enbw-s","name":"EnBW mobility+ S","fee":0,"nets":{"enbw":{"ac":[0.54,0.54],"dc":[0.54,0.54]}},"roam":{"ac":[0.54,0.89],"dc":[0.54,0.89]},"block":{"ac":[240,0.1,12],"dc":[240,0.1,12]},"blockOwn":true,"need":"","note":"Fremdpreis steht erst in der App: 0,54 bis 0,89 €/kWh.","url":"https://www.enbw.com/elektromobilitaet/produkte/ladetarife","once":0},
     {"id":"adac","name":"ADAC e-Charge","fee":0,"nets":{"aral":{"ac":[0.55,0.55],"dc":[0.55,0.55]}},"roam":{"ac":[0.75,0.75],"dc":[0.75,0.75]},"block":{"ac":[120,0.15,null],"dc":[45,0.15,null]},"blockOwn":false,"need":"ADAC-Mitgliedschaft","note":"Blockiergebühr an fremden AC-Säulen laut ADAC ab 120 Minuten, laut Aral ab 360. Gerechnet wird mit 120.","url":"https://www.adac.de/rund-ums-fahrzeug/e-angebote/ladekarte/","once":0},
     {"id":"maingau","name":"MAINGAU Autostrom","fee":0,"nets":{"lidl":{"ac":[0.52,0.52],"dc":[0.62,0.62]},"kaufland":{"ac":[0.52,0.52],"dc":[0.62,0.62]},"allego":{"ac":[0.82,0.82],"dc":[0.82,0.82]},"eon":{"ac":[0.82,0.82],"dc":[0.82,0.82]},"enbw":{"ac":[0.82,0.82],"dc":[0.82,0.82]},"ewe":{"ac":[0.82,0.82],"dc":[0.82,0.82]},"fastned":{"ac":[0.82,0.82],"dc":[0.82,0.82]}},"roam":{"ac":[0.72,0.72],"dc":[0.72,0.72]},"block":{"ac":[180,0.1,24],"dc":[45,0.1,24]},"blockOwn":true,"need":"","note":"Günstig bei Lidl und Kaufland, teuer bei Allego, E.ON, EnBW, EWE Go und Fastned.","url":"https://www.maingau-energie.de/e-mobilitaet/autostrom","once":0},
