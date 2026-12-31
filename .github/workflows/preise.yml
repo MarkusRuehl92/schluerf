@@ -2,6 +2,7 @@ name: Preise prüfen und Seite veröffentlichen
 on:
   schedule:
     - cron: '23 4 * * 1' # montags, 5:23 Uhr im Winter, 6:23 Uhr im Sommer
+    - cron: '23 11 1 * *' # am Monatsersten mittags, weil Preise oft dann wechseln
   workflow_dispatch: # Knopf „Run workflow“
   push:
     branches: [main]
