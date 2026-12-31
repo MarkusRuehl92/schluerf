@@ -2,7 +2,6 @@
 // Schlagzeilen werden in der App nur als Hinweis mit Link gezeigt, nie als Preis eingerechnet.
 export const FEEDS = [
   ['GoingElectric', 'https://www.goingelectric.de/feed/'],
-  ['ecomento', 'https://ecomento.de/feed/'],
   ['elektroauto-news', 'https://www.elektroauto-news.net/feed'],
   ['electrive', 'https://www.electrive.net/feed/'],
 ];
