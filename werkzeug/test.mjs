@@ -1,5 +1,5 @@
 // Prüft das Auslesen an nachgebauten Seitenausschnitten: node werkzeug/test.mjs
-import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, QUELLEN } from './preise-holen.mjs';
+import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten } from './offene-daten.mjs';
 const S = {
   'Lidl Plus': '<p>Der Discount-Preis je Kilowattstunde mit Lidl Plus betr&auml;gt:</p><p><b>AC:</b> 0,29€ je kWh</p><p>DC: 0,44&nbsp;€ je kWh</p><p>HPC: 0,47€ je kWh</p>',
   'Kaufland': '<p>für 27 Cent/kWh (AC)</p><h3>Wie viel kostet der Ladevorgang mit der Kaufland-App?</h3><li>AC: 0,29 Euro je kWh</li><li>DC: 0,44 Euro je kWh</li><li>HPC: 0,47 Euro</li><h3>Wie viel kostet der Ad-hoc-Ladevorgang?</h3><li>AC: 0,48 Euro je kWh</li><li>DC: 0,55 Euro je kWh</li>',
@@ -26,4 +26,19 @@ P = lade(); await lauf(P, async x => u[x] === S['Lidl Plus'] ? '<script>{"t":"\\
 // Seite umgebaut oder Unsinn: alter Preis und altes Datum bleiben
 P = lade(); const alt = JSON.stringify([P.betreiber, P.karten, P.geprueft]); z = await lauf(P, async () => '<h1>Neue Seite</h1>', '2027-01-04'); assert.equal(JSON.stringify([P.betreiber, P.karten, P.geprueft]), alt);
 P = lade(); await lauf(P, async x => u[x] === S['Lidl Plus'] ? 'mit Lidl Plus beträgt: AC: 2,90€ DC: 0,99€' : u[x], '2027-01-04'); assert.deepEqual(k(P, 'lidlplus').nets.lidl, { ac: [.27, .27], dc: [.42, .42] });
+// Betreiber-Meldungen: Steuer, Zeitpreise, Zuordnung (Formate wie in der echten Schnittstelle)
+const c = (type, price, x = {}) => ({ type, price, ...x }), n19 = { tax_included: false, taxes: [{ name: 'VAT', percentage: '19' }] }, tf = (elements, x = {}) => ({ currency: 'EUR', type: 'AD_HOC_PAYMENT', elements, ...x });
+assert.deepEqual(tarif(tf([{ price_components: [c('ENERGY', .57142857, n19)] }, { price_components: [c('TIME', 6.05042017, n19)], restrictions: { min_duration: 7200 } }])), { p: [.68, .68], block: [120, .12, null], start: 0 });
+assert.deepEqual(tarif(tf([{ price_components: [c('ENERGY', .6639, { tax_included: false, taxes: [{ percentage: '0.19000000000000000222' }] })] }])).p, [.79, .79]);
+assert.deepEqual(tarif(tf([{ price_components: [c('FLAT', .83, n19)] }, { price_components: [c('ENERGY', .411, n19)] }])), { p: [.49, .49], block: null, start: .99 });
+assert.deepEqual(tarif(tf([{ price_components: [c('ENERGY', .55)] }, { price_components: [c('TIME', 0)] }, { price_components: [c('TIME', .55)] }])), { p: [.55, .55], block: null, start: 0 });
+assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'datex2_e_clearing_net' })), null); assert.equal(tarif(tf([{ price_components: [c('ENERGY', 0)] }])), null);
+{
+  const st = (id, op, net, street, lat, x = {}) => ({ id, op, net, street, city: 'Weiden i.d.OPf.', lat, lon: 12, ac: [2, 22], dc: null, ...x }), lo = (id, name, op, address, lat, e, t, x = {}) => ({ id, name, operator: { name: op }, address, city: 'Weiden in der Oberpfalz', coordinates: { lat, lon: 12 }, evses: [{ evse_id: e, connectors: [{ power_type: 'AC_3_PHASE', tariff_ids: t }] }], ...x });
+  const S = [st('1', 'Stadtwerke Weiden', 'sww', 'Dr.-Pfleger-Straße 15', 49.1), st('2', 'Praxis Muster', 'small', 'Hauptstr. 5', 49.2), st('3', 'EnBW', 'enbw', 'Ring 1', 49.3), st('4', 'Tesla Supercharger', 'tesla', 'Keplerstraße 1', 49.4), st('5', 'Hotel A', 'small', 'Weg 9', 49.5)];
+  const { G, offen } = auswerten(S, [lo('a', 'SW WEIDEN RATHAUS', 'ChargePoint', 'Dr.-Pfleger-Straße 15 E-Parkplatz', 49.1001, 'DECPIE1*1', ['t']), lo('b', 'Ladestation', 'Betreiber GmbH', 'Hauptstraße 5', 49.2, 'DE*X*1', ['t']), lo('c', 'Shell Keplerstrasse', 'Shell Recharge', 'Keplerstraße 1', 49.4, 'DE*SHL*1', ['t']), lo('d', 'Irgendwas', 'Plattform', 'ganz anders 7', 49.5, 'DE*HOT*E7*1', ['t']), lo('e', 'ACHTUNG: Private Ladestation', 'EnBW', 'Ring 1', 49.3, 'DE*P*1', ['t'])],
+    [{ original_id: '5', coordinates: { lat: 49.5, lon: 12 }, evses: [{ evse_id: 'DE*HOT*E7*1' }] }], [tf([{ price_components: [c('ENERGY', .5)] }], { original_id: 't' })], '2027-01-04');
+  assert.deepEqual(Object.keys(G), ['1', '2', '5']); assert.equal(G[1].sicher, 1); assert.equal(G[2].sicher, 0); assert.equal(G[5].sicher, 1); assert.deepEqual(G[1].ac, [.5, .5]); assert.deepEqual(offen.map(l => l.id), ['c']);
+  const Q = lade(); Q.gemeldet = {}; gemeldet(Q, G, '2027-01-04'); assert.throws(() => gemeldet(Q, { 1: G[1] }, '2027-01-05')); assert.equal(Object.keys(Q.gemeldet).length, 3);
+}
 console.log('Alle Prüfungen bestanden');

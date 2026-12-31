@@ -1,0 +1,93 @@
+// Preise ohne Karte aus den Pflichtmeldungen der Betreiber (AFIR, Mobilithek),
+// gebündelt und ohne Anmeldung angeboten von MobiData BW: https://mobidata-bw.de/dataset/e-ladesaulen
+export const API = 'https://api.mobidata-bw.de/ocpdb/api/public/ocpi/2.2';
+const FELD = 'lat_min=49.29&lat_max=49.83&lon_min=11.63&lon_max=12.39';
+const p2 = n => Math.round(n * 100) / 100;
+
+// Ein Tarif → {p: [von, bis] in €/kWh inkl. MwSt., block: [ab Minute, €/Min., null], start: €} oder null
+export function tarif(t) {
+  if (!t || t.currency !== 'EUR' || (t.type && t.type !== 'AD_HOC_PAYMENT')) return null;
+  const strom = [], zeit = []; let start = 0;
+  for (const e of t.elements || []) for (const c of e.price_components || []) {
+    let f = 1;
+    if (c.tax_included === false) {
+      let v = parseFloat(c.taxes?.[0]?.percentage);
+      if (!(v > 0)) return null; // Nettopreis ohne Steuersatz: nicht zu gebrauchen
+      if (v < 1) v *= 100;
+      f = 1 + v / 100;
+    } else if (c.tax_included == null && t.source === 'datex2_e_clearing_net') return null; // dort netto, aber nicht gekennzeichnet
+    const w = c.price * f;
+    if (!(w > 0)) continue;
+    if (c.type === 'ENERGY') strom.push(p2(w));
+    else if (c.type === 'FLAT') start = Math.max(start, p2(w));
+    else if (c.type === 'TIME' || c.type === 'PARKING_TIME') zeit.push([Math.round((e.restrictions?.min_duration || 0) / 60), w, c.price]);
+  }
+  const lo = Math.min(...strom), hi = Math.max(...strom);
+  if (!strom.length || lo < .05 || hi > 1.5 || start > 5) return null;
+  // Zeitpreise gelten je Stunde; manche Betreiber melden je Minute oder wiederholen den kWh-Preis
+  const z = zeit.filter(([ab, w]) => !(ab === 0 && strom.includes(p2(w)))).map(([ab, w]) => [ab, w >= 1 ? w / 60 : w]).filter(([, w]) => w <= .6).sort((a, b) => a[0] - b[0])[0];
+  return { p: [lo, hi], block: z ? [z[0], Math.round(z[1] * 1000) / 1000, null] : null, start };
+}
+
+const LEER = new Set('gmbh co kg ag ek inh mbh und der die das am an im in de ladestation ladesaeule ladepunkt germany deutschland autohaus gemeinde stadt markt landkreis energie strasse str recharge charging emobil mobil haus bmw station parkplatz'.split(' '));
+const worte = s => String(s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
+const AUCH = { lvp: 'n ergie ladeverbundplus nergie', sww: 'swweiden stadtwerkeweiden', swa: 'stadtwerkeamberg swamberg', enloe: 'energieloesung', inas: 'infrastrukturamberg inas', aldi: 'aldi', eon: 'eon' };
+function gleicherBetreiber(loc, s) {
+  const eng = worte(`${loc.operator?.name} ${loc.name}`).replace(/ /g, ''), ort = new Set(worte(s.city + ' ' + loc.city).split(' '));
+  if ((AUCH[s.net] || '').split(' ').some(w => w && eng.includes(w))) return true;
+  return worte(s.op).split(' ').some(w => w.length > 3 && !LEER.has(w) && !ort.has(w) && eng.includes(w));
+}
+const strasse = s => worte(s).replace(/strasse|str\b/g, '').replace(/ /g, '');
+const nr = s => (String(s).match(/\d+/) || [''])[0];
+const meter = (a, b, c, d) => { const x = (d - b) * Math.cos(a * Math.PI / 180); return Math.hypot(c - a, x) * 111195 };
+const evse = s => { const n = String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); return n.startsWith('BNETZA') ? '' : n };
+
+// Ordnet gemeldete Standorte unseren Säulen zu: [Meldung, Säule, sicher?]
+export function zuordnen(stationen, meldungen, register) {
+  const perId = new Map(stationen.map(s => [s.id, s])), perEvse = new Map();
+  const nah = (loc, m) => stationen.map(s => [meter(loc.coordinates.lat, loc.coordinates.lon, s.lat, s.lon), s]).filter(x => x[0] <= m).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const alleIds = l => [l.original_id, ...(l.charging_pool || []).map(c => c.original_uid), ...(l.evses || []).map(e => (String(e.original_uid).match(/^BNETZA\*(\d+)/) || [])[1])];
+  for (const r of register) {
+    const s = alleIds(r).map(i => perId.get(String(i))).find(Boolean) || nah(r, 60).find(s => gleicherBetreiber(r, s));
+    if (s) for (const e of r.evses || []) if (evse(e.evse_id)) perEvse.set(evse(e.evse_id), s);
+  }
+  const treffer = [], offen = [];
+  for (const l of meldungen) {
+    if (/privat|kein öffentlich|nicht öffentlich/i.test(l.name || '')) continue;
+    const typ = new Set((l.evses || []).flatMap(e => e.connectors.map(c => /^AC/.test(c.power_type) ? 'ac' : 'dc'))), passt = s => [...typ].some(t => s[t]);
+    let s = (l.evses || []).map(e => perEvse.get(evse(e.evse_id))).find(Boolean), sicher = 1;
+    s ||= nah(l, 300).find(x => passt(x) && gleicherBetreiber(l, x));
+    if (!s) { // gleiche Adresse, aber anders benannter Betreiber: nur bei Eindeutigkeit und als unsicher
+      const k = nah(l, 120).filter(x => passt(x) && strasse(x.street) === strasse(l.address));
+      if (k.length === 1 && nr(l.address) && ['small', 'other'].includes(k[0].net)) { s = k[0]; sicher = 0 }
+    }
+    s ? treffer.push([l, s, sicher]) : offen.push(l);
+  }
+  return { treffer, offen };
+}
+
+export function auswerten(stationen, meldungen, register, tarife, heute) {
+  const T = new Map(tarife.map(t => [t.original_id, tarif(t)])), { treffer, offen } = zuordnen(stationen, meldungen, register), G = {};
+  for (const [l, s, sicher] of treffer) {
+    const g = G[s.id] ??= { ac: null, dc: null, block: {}, start: {}, am: heute, sicher, orte: [] };
+    g.orte.push(l.id); g.sicher = Math.min(g.sicher, sicher);
+    for (const e of l.evses || []) for (const c of e.connectors || []) {
+      const typ = /^AC/.test(c.power_type) ? 'ac' : 'dc'; if (!s[typ]) continue;
+      for (const id of c.tariff_ids || []) {
+        const t = T.get(id); if (!t) continue;
+        g[typ] = g[typ] ? [Math.min(g[typ][0], t.p[0]), Math.max(g[typ][1], t.p[1])] : [...t.p];
+        if (t.block && (!g.block[typ] || t.block[1] > g.block[typ][1])) g.block[typ] = t.block;
+        if (t.start) g.start[typ] = Math.max(g.start[typ] || 0, t.start);
+      }
+    }
+  }
+  for (const g of Object.values(G)) for (const k of ['block', 'start']) if (!Object.keys(g[k]).length) delete g[k];
+  return { G, offen };
+}
+
+export async function offeneDaten(stationen, holeJson, heute) {
+  const alle = async (pfad) => { const r = []; for (let o = 0; o < 6000;) { const j = await holeJson(`${API}/${pfad}&limit=500&offset=${o}`); r.push(...j.items); if (!j.items.length || r.length >= j.total_count) break; o += j.items.length } return r };
+  const meldungen = await alle(`locations?${FELD}&exclude_source_uid=bnetza_api`), register = await alle(`locations?${FELD}&source_uid=bnetza_api`), tarife = [];
+  for (const q of new Set(meldungen.map(l => l.source))) tarife.push(...await alle(`tariffs?source_uid=${q}`));
+  return { ...auswerten(stationen, meldungen, register, tarife, heute), zahl: [meldungen.length, register.length, tarife.length] };
+}

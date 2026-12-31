@@ -3,6 +3,7 @@
 // Grundsatz: Nur klar gelesene, plausible Preise übernehmen. Sonst bleibt der alte Preis stehen.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { offeneDaten } from './offene-daten.mjs';
 
 const DATEI = fileURLToPath(new URL('../seite/preise.json', import.meta.url));
 const zahl = s => Math.round(parseFloat(s.replace(',', '.')) * 100) / 100;
@@ -63,14 +64,23 @@ export function eintragen(P, werte, heute) {
     if (alt && Math.abs(neu - alt[1]) / alt[1] > .4) { log.push(`${pfad}: Sprung ${alt[1]} → ${neu} zu groß, alter Preis bleibt, bitte prüfen`); continue }
     if (alt && alt[0] === neu && alt[1] === neu) continue;
     ort[typ] = [neu, neu]; log.push(`${pfad}: ${alt ? alt.join('–') : 'leer'} → ${neu}`);
-    if (art === 'betreiber') Object.assign(ort, { quelle: `Anbieterseite, ${heute.split('-').reverse().join('.')}`, sicher: 1 });
+    if (art === 'betreiber') Object.assign(ort, { quelle: `Anbieterseite, ${heute.split('-').reverse().join('.')}`, sicher: 1, am: heute });
   }
   return log;
 }
 
+// Gemeldete Preise übernehmen. Fehlt plötzlich mehr als die Hälfte, bleibt der alte Stand.
+export function gemeldet(P, neu, heute) {
+  const n = g => Object.values(g || {}).filter(x => x.ac || x.dc).length, alt = n(P.gemeldet), jetzt = n(neu);
+  if (!jetzt || jetzt < alt / 2) throw new Error(`nur ${jetzt} statt ${alt} Säulen mit Preis`);
+  P.gemeldet = Object.fromEntries(Object.entries(neu).sort(([a], [b]) => a.localeCompare(b)));
+  P.abruf['Betreiber-Meldungen'] = { ok: true, am: heute }; P.geprueft = heute; hinweise(P, heute);
+  return `${jetzt} Säulen mit Preis`;
+}
+
 function schreiben(P) {
   const J = JSON.stringify, z = o => Object.entries(o).map(([k, v]) => `    ${J(k)}: ${J(v)}`).join(',\n');
-  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
+  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "gemeldet": {\n${z(P.gemeldet || {})}\n  },\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
 }
 
 export async function lauf(P, holen, heute) {
@@ -81,6 +91,7 @@ export async function lauf(P, holen, heute) {
       let w; try { w = q.lesen(alsText(html)) } catch { w = q.lesen(alsRohtext(html)) }
       const log = eintragen(P, w, heute);
       P.abruf[q.name] = { ok: true, am: heute }; gelesen++;
+      for (const pfad of Object.keys(w)) { const [a, r] = pfad.split(':'), n = r.split('/')[0], o = a === 'betreiber' ? P.betreiber[n] : P.karten.find(k => k.id === n); if (o) o.am = heute }
       if (q.notiz) P.karten.find(k => k.id === q.notiz[0]).note = q.notiz[1];
       zeilen.push(`✓ ${q.name}: ${log.length ? log.join('; ') : 'unverändert'}`);
     } catch (e) {
@@ -88,22 +99,36 @@ export async function lauf(P, holen, heute) {
       zeilen.push(`✗ ${q.name}: ${e.message}${e.cause ? ' [' + (e.cause.code || e.cause.message) + ']' : ''} (alter Preis bleibt)`);
     }
   }
-  // „Geprüft am“ gilt, wenn die meisten Quellen lesbar waren. Lange nicht lesbare Quellen stehen im Hinweis.
-  if (gelesen >= 4) P.geprueft = heute;
+  if (gelesen) P.geprueft = heute;
+  hinweise(P, heute);
+  return zeilen;
+}
+
+function hinweise(P, heute) {
+  // Lange nicht lesbare Quellen stehen im Hinweis
   const alt = Object.entries(P.abruf).filter(([, a]) => !a.am || (new Date(heute) - new Date(a.am)) / 864e5 > 14);
   P.hinweis = alt.length ? 'Länger nicht automatisch geprüft: ' + alt.map(([n, a]) => n + (a.am ? ` (zuletzt ${a.am.split('-').reverse().join('.')})` : '')).join(', ') + '.' : '';
-  return zeilen;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const P = JSON.parse(fs.readFileSync(DATEI, 'utf8'));
   const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  const holen = async url => {
-    const r = await fetch(url, { headers: { 'user-agent': 'Schluerf-Preispruefung/1.0 (privat, 1x pro Woche)', 'accept-language': 'de-DE' }, signal: AbortSignal.timeout(30000) });
+  const holen = async (url, frist = 30000) => {
+    const r = await fetch(url, { headers: { 'user-agent': 'Schluerf-Preispruefung/1.0 (privat, 1x pro Woche)', 'accept-language': 'de-DE' }, signal: AbortSignal.timeout(frist) });
     if (!r.ok) throw new Error('Antwort ' + r.status);
     return r.text();
   };
-  const zeilen = await lauf(P, holen, heute);
+  // Täglich nur die offenen Betreiber-Meldungen, die Anbieterseiten einmal pro Woche
+  const zeilen = process.argv.includes('--nur-meldungen') ? [] : await lauf(P, holen, heute);
+  try {
+    const box = {}; new Function('window', fs.readFileSync(fileURLToPath(new URL('../seite/daten.js', import.meta.url)), 'utf8'))(box);
+    const r = await offeneDaten(box.DATEN.stations, async url => JSON.parse(await holen(url, 180000)), heute);
+    zeilen.push(`✓ Betreiber-Meldungen: ${gemeldet(P, r.G, heute)}, ${Object.keys(r.G).length} zugeordnet (Meldungen, Register, Tarife: ${r.zahl.join(', ')})`);
+    zeilen.push('  Gemeldet, aber nicht in unserer Liste: ' + (r.offen.map(l => `${l.operator?.name}, ${l.address}, ${l.city}`).join(' | ') || 'keine'));
+  } catch (e) {
+    const a = P.abruf['Betreiber-Meldungen']; P.abruf['Betreiber-Meldungen'] = { ok: false, am: a?.am ?? null }; hinweise(P, heute);
+    zeilen.push(`✗ Betreiber-Meldungen: ${e.message} (alte Preise bleiben)`);
+  }
   const neu = schreiben(P); JSON.parse(neu);
   fs.writeFileSync(DATEI, neu);
   console.log(zeilen.join('\n'));
