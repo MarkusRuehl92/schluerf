@@ -1,8 +1,8 @@
 {
   "geprueft": "2026-12-31",
-  "hinweis": "Länger nicht automatisch geprüft: Lidl Plus.",
+  "hinweis": "",
   "abruf": {
-    "Lidl Plus": {"ok":false,"am":null},
+    "Lidl Plus": {"ok":true,"am":"2026-12-31"},
     "Kaufland": {"ok":true,"am":"2026-12-31"},
     "EWE Go": {"ok":true,"am":"2026-12-31"},
     "ADAC e-Charge": {"ok":true,"am":"2026-12-31"},
@@ -50,7 +50,7 @@
     "1160926": {"ac":null,"dc":[0.66,0.77],"quelle":"LadeSofort","sicher":1,"ort":"EnBW, Köferinger Straße 2, Amberg"}
   },
   "karten": [
-    {"id":"lidlplus","name":"Lidl Plus App","fee":0,"nets":{"lidl":{"ac":[0.27,0.27],"dc":[0.42,0.42]}},"roam":null,"block":null,"blockOwn":true,"need":"","note":"Kostenlos, mit Lidl Pay. Gilt an Lidl-Säulen und nur zu den Öffnungszeiten. Preise ab 01.01.2027, am 31.12.2026 noch 0,29 € AC.","url":"https://www.lidl.de/c/e-ladesaeulen/s10007751","once":0},
+    {"id":"lidlplus","name":"Lidl Plus App","fee":0,"nets":{"lidl":{"ac":[0.29,0.29],"dc":[0.44,0.44]}},"roam":null,"block":null,"blockOwn":true,"need":"","note":"Kostenlos, mit Lidl Pay. Gilt an Lidl-Säulen und nur zu den Öffnungszeiten.","url":"https://www.lidl.de/c/e-ladesaeulen/s10007751","once":0},
     {"id":"kauflandapp","name":"Kaufland-App","fee":0,"nets":{"kaufland":{"ac":[0.29,0.29],"dc":[0.44,0.44]}},"roam":null,"block":null,"blockOwn":true,"need":"","note":"Kostenlos, mit Kaufland Card und Kaufland Pay. Gilt an Kaufland-Säulen.","url":"https://filiale.kaufland.de/service/e-ladestationen.html","once":0},
     {"id":"enbw-s","name":"EnBW mobility+ S","fee":0,"nets":{"enbw":{"ac":[0.54,0.54],"dc":[0.54,0.54]}},"roam":{"ac":[0.54,0.89],"dc":[0.54,0.89]},"block":{"ac":[240,0.1,12],"dc":[240,0.1,12]},"blockOwn":true,"need":"","note":"Fremdpreis steht erst in der App: 0,54 bis 0,89 €/kWh.","url":"https://www.enbw.com/elektromobilitaet/produkte/ladetarife","once":0},
     {"id":"adac","name":"ADAC e-Charge","fee":0,"nets":{"aral":{"ac":[0.55,0.55],"dc":[0.55,0.55]}},"roam":{"ac":[0.75,0.75],"dc":[0.75,0.75]},"block":{"ac":[120,0.15,null],"dc":[45,0.15,null]},"blockOwn":false,"need":"ADAC-Mitgliedschaft","note":"Blockiergebühr an fremden AC-Säulen laut ADAC ab 120 Minuten, laut Aral ab 360. Gerechnet wird mit 120.","url":"https://www.adac.de/rund-ums-fahrzeug/e-angebote/ladekarte/","once":0},
