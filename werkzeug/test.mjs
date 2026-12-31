@@ -8,7 +8,13 @@ const S = {
   'LadeVerbundPlus': '<td>LadeVerbundPlus-Tarif AC an LadeVerbundPlus Ladesäulen</td><td>55 ct/kWh</td><td>LadeVerbundPlus-Tarif DC an LadeVerbundPlus Ladesäulen</td><td>68 ct/kWh</td><td>Partner-Tarif AC an LadeVerbundPlus Ladesäulen</td><td>44 ct/kWh</td><td>Partner-Tarif DC an LadeVerbundPlus Ladesäulen</td><td>52 ct/kWh</td><td>Partner-Tarif AC an Ladesäulen außerhalb des LadeVerbundPlus*</td><td>66 ct/kWh</td><td>Partner-Tarif DC an Ladesäulen außerhalb des LadeVerbundPlus*</td><td>75 ct/kWh</td>',
   'Stadtwerke München': ['Flex-Tarif 0 €|0,49|0,59|0,79', 'Komfort-Tarif 4,95 €|0,44|0,54|0,74'].map(x => { const [n, e, a, d] = x.split('|'); return `<h3>${n}</h3> an SWM AC (Normalladen) ${e} €/kWh Laden bei anderen Anbietern (Roaming) AC (Normalladen) ${a} €/kWh DC / HPC (Schnellladen) ${d} €/kWh` }).join(' '),
 };
-const lade = () => ({ ...JSON.parse(fs.readFileSync(new URL('../seite/preise.json', import.meta.url))), abruf: {} });
+// Feste Ausgangspreise, damit der Test nicht von den gerade gültigen Preisen abhängt
+const lade = () => {
+  const P = { ...JSON.parse(fs.readFileSync(new URL('../seite/preise.json', import.meta.url))), abruf: {}, geprueft: '2026-12-31' }, setze = (id, nets, roam) => { const c = P.karten.find(x => x.id === id); if (nets) c.nets = nets; if (roam) c.roam = roam }, q = (a, d) => ({ ac: [a, a], dc: [d, d] });
+  setze('lidlplus', { lidl: q(.27, .42) }); setze('kauflandapp', { kaufland: q(.27, .42) }); setze('ewe', { ewe: q(.52, .52) }, q(.62, .62)); setze('adac', { aral: q(.55, .55) }, q(.75, .75));
+  setze('lvp', { lvp: q(.55, .68) }); setze('lvp-p', { lvp: q(.44, .52) }, q(.65, .75)); setze('swm-f', null, q(.59, .79)); setze('swm-k', null, q(.54, .74)); Object.assign(P.betreiber.Kaufland, q(.46, .53));
+  return P;
+};
 const u = Object.fromEntries(QUELLEN.map(q => [q.url, S[q.name]])), k = (P, id) => P.karten.find(x => x.id === id);
 let P = lade(), z = await lauf(P, async x => u[x], '2027-01-04'); console.log(z.join('\n'));
 assert.deepEqual(k(P, 'lidlplus').nets.lidl, { ac: [.29, .29], dc: [.44, .44] }); assert.deepEqual(P.betreiber.Kaufland.ac, [.48, .48]); assert.deepEqual(k(P, 'lvp-p').roam.ac, [.66, .66]); assert.deepEqual(k(P, 'swm-k').roam, { ac: [.54, .54], dc: [.74, .74] }); assert.equal(P.geprueft, '2027-01-04'); assert(z.every(x => x[0] === '✓'));
