@@ -73,7 +73,7 @@ function treffer() {
     .map(s => blick(s, o)).sort((a, b) => S.sort === 'weg' ? a.km - b.km : reihe(a, b));
 }
 const stand0 = w => w.card ? w.card.eigen ? null : w.card.am : w.am, veraltet = w => !w.own && !w.card?.eigen && D.alt(stand0(w));
-const ohnePreis = i => { const n = D.stations.filter(s => s[S.typ] && !S.favs.includes(s.id) && !mitPreis(s, S.typ)).length; $(i).hidden = !n; $(i).textContent = `Auch ohne Preis (${n})`; $(i).setAttribute('aria-pressed', S.alle) };
+const ohnePreis = i => { const n = D.stations.filter(s => s[S.typ] && !S.favs.includes(s.id) && !mitPreis(s, S.typ)).length; $(i).hidden = !n; $(i).textContent = i === 'alleK' ? `+ ${n} offen` : `Auch ohne Preis (${n})`; $(i).setAttribute('aria-label', `Auch ${n} Säulen ohne Preis zeigen`); $(i).setAttribute('aria-pressed', S.alle) };
 function liste() {
   $('reg').innerHTML = [['', 'Alle'], ['Amberg', 'Amberg'], ['Hirschau', 'Hirschau'], ['Weiden', 'Weiden, Rothenstadt']].map(([k, t]) => `<button data-r="${k}" aria-pressed="${S.reg === k}">${t}</button>`).join('');
   $('nurM').setAttribute('aria-pressed', S.nurM); $('fav').setAttribute('aria-pressed', S.fav); ohnePreis('alle'); $('umweg').hidden = S.ort !== HIER || !orte[HIER]; $('umweg').setAttribute('aria-pressed', S.umweg);
@@ -175,7 +175,7 @@ $('dlg').addEventListener('click', e => e.target === $('dlg') && $('dlg').close(
 // Karte: Leaflet mit fest eingebauten Ausschnitten von TopPlusOpen
 let M = null, haufen = null, blau = null, stand = '';
 const ZIEL = { Amberg: [49.4454, 11.8583, 13], Hirschau: [49.5437, 11.9463, 13], Weiden: [49.672, 12.152, 13] };
-function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 120], paddingBottomRight: [16, 60] }) }
+function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 160], paddingBottomRight: [16, 60] }) }
 const RAND = () => L.latLngBounds(L.CRS.EPSG3857.unproject(L.point(1280419, 6312674)), L.CRS.EPSG3857.unproject(L.point(1395075, 6428858)));
 const rahmen = () => M.setMinZoom(M.getBoundsZoom(RAND(), true)); // Karte füllt immer das ganze Feld
 function kartenbau() {
@@ -237,15 +237,20 @@ function karte() {
 // Eigener Standort: nur auf der eigenen Website, Artefakte dürfen ihn nicht abfragen
 let ich = null;
 const kannOrt = window.EIGENE_SEITE && 'geolocation' in navigator;
+let woT = 0;
+function wo(t) { // Knopf bleibt ein Symbol, Meldungen erscheinen kurz darunter
+  clearTimeout(woT); $('wo').classList.toggle('an', t === HIER); $('woI').hidden = t === HIER; $('woI').textContent = t;
+  if (t !== HIER && t !== 'Suche …') woT = setTimeout(() => $('woI').hidden = true, 5000);
+}
 function orten(leise) {
-  if (!leise) $('wo').textContent = 'Suche …';
+  if (!leise) wo('Suche …');
   navigator.geolocation.getCurrentPosition(p => {
-    const c = [p.coords.latitude, p.coords.longitude]; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; $('wo').textContent = HIER;
+    const c = [p.coords.latitude, p.coords.longitude]; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; wo(HIER);
     if (M && RAND().contains(c)) {
       ich ? ich.setLatLng(c) : ich = L.circleMarker(c, { radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(M).bindTooltip('Du bist hier');
       alles(); if (!leise && S.tab === 'karte') setTimeout(() => M.setView(c, 13, { animate: false }), 350); // erst laufende Bewegung enden lassen
-    } else { if (!leise) $('wo').textContent = 'Außerhalb der Karte'; alles() }
-  }, () => { if (!leise) { $('wo').textContent = 'Standort nicht erlaubt'; if (S.ort === HIER && !orte[HIER]) { S.ort = 'Amberg'; alles() } } $('ort').value = S.ort }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    } else { if (!leise) wo('Außerhalb der Karte'); alles() }
+  }, () => { if (!leise) { wo('Standort nicht erlaubt'); if (S.ort === HIER && !orte[HIER]) { S.ort = 'Amberg'; alles() } } $('ort').value = S.ort }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
 }
 if (kannOrt) { $('wo').hidden = false; $('wo').onclick = () => orten(false) }
 $('tipp').onclick = () => detail($('tipp').dataset.s);
@@ -258,7 +263,7 @@ addEventListener('resize', () => S.tab === 'karte' && karte());
 function alles() {
   document.querySelectorAll('nav button').forEach(b => b.dataset.t === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   for (const t of ['laden', 'karte', 'karten', 'auto']) $('s-' + t).hidden = t !== S.tab;
-  $('akt').textContent = $('aktK').textContent = aktZahl() ? `Aktionen (${aktZahl()})` : 'Aktionen'; document.body.dataset.tab = S.tab; heuteZeile(); kopf(); if (S.tab === 'laden') liste(); if (S.tab === 'karte') karte(); if (S.tab === 'karten') kartenliste(); if (S.tab === 'auto') auto(); save();
+  $('akt').textContent = $('aktK').textContent = aktZahl() ? `Aktionen ${aktZahl()}` : 'Aktionen'; document.body.dataset.tab = S.tab; heuteZeile(); kopf(); if (S.tab === 'laden') liste(); if (S.tab === 'karte') karte(); if (S.tab === 'karten') kartenliste(); if (S.tab === 'auto') auto(); save();
 }
 document.querySelector('nav').onclick = e => { const t = e.target.dataset.t; if (t) { S.tab = t; alles(); scrollTo(0, 0) } };
 $('reg').onclick = e => { const r = e.target.dataset.r; if (r != null) { S.reg = r; if (r) S.ort = r === 'Weiden' ? 'Weiden i.d.OPf.' : r; $('ort').value = S.ort; limit = 30; alles() } };
