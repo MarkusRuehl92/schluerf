@@ -1,13 +1,14 @@
 {
   "geprueft": "2026-12-31",
-  "hinweis": "",
+  "hinweis": "Länger nicht automatisch geprüft: Betreiber-Meldungen.",
   "abruf": {
     "Lidl Plus": {"ok":true,"am":"2026-12-31"},
     "Kaufland": {"ok":true,"am":"2026-12-31"},
     "EWE Go": {"ok":true,"am":"2026-12-31"},
     "ADAC e-Charge": {"ok":true,"am":"2026-12-31"},
     "LadeVerbundPlus": {"ok":true,"am":"2026-12-31"},
-    "Stadtwerke München": {"ok":true,"am":"2026-12-31"}
+    "Stadtwerke München": {"ok":true,"am":"2026-12-31"},
+    "Betreiber-Meldungen": {"ok":false,"am":null}
   },
   "betreiber": {
     "ALDI SÜD": {"ac":[0.27,0.27],"dc":[0.45,0.45],"quelle":"LadeSofort","sicher":1,"am":"2026-12-31"},
