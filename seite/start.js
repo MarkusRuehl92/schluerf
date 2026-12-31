@@ -1,11 +1,12 @@
 // Lädt zuerst die aktuelle Preisdatei, dann die App
 window.EIGENE_SEITE = true;
+const FASSUNG = new URL(document.currentScript.src).search; // gleiche Fassung für alle Dateien, sonst mischt der Browser alt und neu
 (async () => {
   try {
     const r = await fetch('preise.json', { cache: 'no-cache' });
     if (!r.ok) throw new Error(r.status);
     window.PREISE = await r.json();
-    for (const f of ['verbinden.js', 'rechner.js', 'app.js']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = no; document.body.append(s) });
+    for (const f of ['verbinden.js', 'rechner.js', 'app.js']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f + FASSUNG; s.onload = ok; s.onerror = no; document.body.append(s) });
   } catch (e) {
     const p = document.createElement('p'); p.style.padding = '20px'; p.textContent = 'Die Preise konnten nicht geladen werden. Prüfe deine Internetverbindung und lade die Seite neu.';
     document.querySelector('main').prepend(p);
