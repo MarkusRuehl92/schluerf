@@ -228,9 +228,8 @@ function karte() {
   const m = $('map'), h = innerHeight - m.getBoundingClientRect().top - document.querySelector('nav').offsetHeight;
   m.style.height = Math.max(260, h) + 'px';
   if (!M) kartenbau(); else { M.invalidateSize(); rahmen() }
-  $('legT').textContent = D.car.name + ': ' + (S.nurM ? 'mit deinen Karten' : 'bester Preis ohne Abo');
   $('legA').innerHTML = [['g', 'bis ' + z(GRENZE[S.typ][0])], ['m', 'bis ' + z(GRENZE[S.typ][1])], ['r', 'teurer'], ['x', 'offen']].map(([k, t]) => `<i class="a ${k}"></i>${t}`).join('');
-  $('legD').textContent = D.alterTage > 14 ? `Achtung: Preise sind ${D.alterTage} Tage alt` : `Neuester Preisstand ${D.stand}`; $('legD').className = 'n ' + (D.alterTage > 14 ? 'warn' : 'dim');
+  $('legD').textContent = D.alterTage > 14 ? `Achtung: Preise sind ${D.alterTage} Tage alt` : ''; $('legD').hidden = D.alterTage <= 14; $('legD').className = 'n warn';
   $('typK').value = S.typ; $('nurMK').setAttribute('aria-pressed', S.nurM); ohnePreis('alleK');
   tipp();
   const neu = JSON.stringify([S.car, S.alle, S.favs, S.zeit, S.dauer, S.von, S.bis, S.typ, S.nurM, S.meine, S.preis, S.eig, S.vAC, S.vDC, S.kw, S.nM]);
