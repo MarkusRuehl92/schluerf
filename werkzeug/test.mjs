@@ -1,5 +1,5 @@
 // Prüft das Auslesen an nachgebauten Seitenausschnitten: node werkzeug/test.mjs
-import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, schreiben, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten, punkte } from './offene-daten.mjs'; import { lesen, suchen, senkungen, pruefen } from './aktionen.mjs';
+import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, schreiben, sprit, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten, punkte } from './offene-daten.mjs'; import { lesen, suchen, senkungen, pruefen } from './aktionen.mjs';
 const S = {
   'Lidl Plus': '<p>Der Discount-Preis je Kilowattstunde mit Lidl Plus betr&auml;gt:</p><p><b>AC:</b> 0,29€ je kWh</p><p>DC: 0,44&nbsp;€ je kWh</p><p>HPC: 0,47€ je kWh</p>',
   'Kaufland': '<p>für 27 Cent/kWh (AC)</p><h3>Wie viel kostet der Ladevorgang mit der Kaufland-App?</h3><li>AC: 0,29 Euro je kWh</li><li>DC: 0,44 Euro je kWh</li><li>HPC: 0,47 Euro</li><h3>Wie viel kostet der Ad-hoc-Ladevorgang?</h3><li>AC: 0,48 Euro je kWh</li><li>DC: 0,55 Euro je kWh</li>',
@@ -111,5 +111,13 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   const st = id => ({ id, op: 'X', net: 'small', lat: 49, lon: 12, ac: [8, 22] }), g = kw => ({ ac: [.6, .6], am: '2027-01-01', sicher: 1, orte: [], punkte: { ac: [8, kw] } });
   const window = { DATEN: { stations: [st('a'), st('b')] }, PREISE: { einzeln: {}, betreiber: {}, karten: [], gemeldet: { a: g(7), b: g(11) } } };
   new Function('window', fs.readFileSync(new URL('../seite/verbinden.js', import.meta.url), 'utf8'))(window); assert.deepEqual(window.DATEN.stations.map(s => s.ac[1]), [22, 11]);
+}
+// Spritpreis: neuester Tag für Bayern, ältere Datei ändert nichts, Unsinn wird abgelehnt
+{
+  const k = '# Lizenz\nday,scope,e5_avg,e10_avg\n', P = { ...lade(), sprit: { e10: 2.03, am: '2027-01-01' } };
+  sprit(P, k + '2026-12-30,Bayern,1.9,1.86\n', '2027-01-02'); assert.equal(P.sprit.e10, 2.03);
+  sprit(P, k + '2027-01-03,DE,2,1.99\n2027-01-02,Bayern,2.1,2.041\n2027-01-03,Bayern,2.1,2.0514\n', '2027-01-04'); assert.deepEqual([P.sprit.e10, P.sprit.am], [2.051, '2027-01-03']);
+  assert.throws(() => sprit(P, k + '2027-01-04,Bayern,9,0.2\n', '2027-01-04')); assert.throws(() => sprit(P, '<html>Prüfung</html>', '2027-01-04')); assert.throws(() => sprit(P, k + '2027-01-04,Bayern,3,3.2\n', '2027-01-04'));
+  assert.equal(JSON.parse(schreiben(P)).sprit.e10, 2.051);
 }
 console.log('Alle Prüfungen bestanden');

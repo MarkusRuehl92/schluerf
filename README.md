@@ -10,3 +10,4 @@ Ladepreise für E-Autos rund um Amberg, Hirschau und Weiden.
 - Sofort prüfen: Reiter „Actions“ → „Preise prüfen und Seite veröffentlichen“ → „Run workflow“.
 
 Quellen: Betreiber-Meldungen über MobiData BW (NVBW, dl-de/by-2-0; EnBW AG und Eco-Movement CC BY 4.0), Ladesäulenregister der Bundesnetzagentur (CC BY 4.0), Karte TopPlusOpen © BKG 2026 (dl-de/by-2-0), Preise laut Angaben in der App.
+- Für Plug-in-Hybride vergleicht die App Laden mit Benzin (`benzin_leer` in `seite/autos.json`). Der E10-Preis für Bayern kommt täglich aus der offenen Datei von SpritFuchs (Tankerkoenig.de / MTS-K, CC BY-NC-SA 4.0) und steht unter `sprit` in `seite/preise.json`.

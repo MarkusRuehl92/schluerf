@@ -35,6 +35,7 @@
     if (a.preis) for (const s of wo) { s[a.typ === 'ac' ? 'pa' : 'pd'] = [a.preis, a.preis]; s.info[a.typ] = { quelle: 'Aktionspreis', am: a.am, sicher: 1, block: s.info[a.typ]?.block || null, start: 0, akt: a } }
   }
   D.funde = P.funde || [];
+  D.sprit = P.sprit?.e10 && tage(P.sprit.am) <= 10 ? P.sprit.e10 : null; // zu alt: dann lieber kein Vergleich
   const stufe = c => c.fee ? 2 : c.once ? 1 : 0;
   D.cards = [...P.karten].sort((a, b) => stufe(a) - stufe(b));
   D.stand = D.tag(P.geprueft); D.alterTage = tage(P.geprueft); D.hinweis = P.hinweis || '';
