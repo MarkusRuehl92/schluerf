@@ -255,17 +255,27 @@ const kannOrt = window.EIGENE_SEITE && 'geolocation' in navigator;
 let woT = 0;
 function wo(t) { // Knopf bleibt ein Symbol, Meldungen erscheinen kurz darunter
   clearTimeout(woT); $('wo').classList.toggle('an', t === HIER); $('woI').hidden = t === HIER; $('woI').textContent = t;
-  if (t !== HIER && t !== 'Suche …') woT = setTimeout(() => $('woI').hidden = true, 5000);
+  if (t !== HIER && t !== 'Suche …') woT = setTimeout(() => $('woI').hidden = true, t.length > 60 ? 15000 : 7000);
 }
 function orten(leise) {
   if (!leise) wo('Suche …');
-  navigator.geolocation.getCurrentPosition(p => {
+  const da = p => {
     const c = [p.coords.latitude, p.coords.longitude]; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; wo(HIER);
     if (M && RAND().contains(c)) {
       ich ? ich.setLatLng(c) : ich = L.circleMarker(c, { radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(M).bindTooltip('Du bist hier');
       alles(); if (!leise && S.tab === 'karte') setTimeout(() => M.setView(c, 13, { animate: false }), 350); // erst laufende Bewegung enden lassen
-    } else { if (!leise) wo('Außerhalb der Karte'); alles() }
-  }, () => { if (!leise) { wo('Standort nicht erlaubt'); if (S.ort === HIER && !orte[HIER]) { S.ort = 'Amberg'; alles() } } $('ort').value = S.ort }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    } else { if (!leise) wo('Dein Standort liegt außerhalb der Karte'); alles() }
+  };
+  const weg = e => {
+    if (!leise) {
+      wo(e.code === 1 ? 'Standort ist gesperrt. iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites → „Beim Verwenden“. Dann App neu öffnen.' : 'Handy findet gerade keinen Standort. Bitte gleich noch mal tippen, am besten draußen oder mit WLAN an.');
+      if (S.ort === HIER && !orte[HIER]) { S.ort = 'Amberg'; alles() }
+    }
+    $('ort').value = S.ort;
+  };
+  // Erst der schnelle, ungefähre Standort (WLAN, Funkzelle), nur wenn der nicht klappt GPS mit mehr Zeit
+  const geo = navigator.geolocation;
+  geo.getCurrentPosition(da, e => e.code === 1 ? weg(e) : geo.getCurrentPosition(da, weg, { enableHighAccuracy: true, timeout: 25000, maximumAge: 600000 }), { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
 }
 if (kannOrt) { $('wo').hidden = false; $('wo').onclick = () => orten(false) }
 $('tipp').onclick = () => detail($('tipp').dataset.s);
