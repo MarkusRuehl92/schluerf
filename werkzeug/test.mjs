@@ -98,4 +98,12 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   const p = punkte([{ evses: [e('a', 'IEC_62196_T2', 'INOPERATIVE', '2026-12-01T10:00:00Z'), e('b', 'CHADEMO', 'AVAILABLE', '2026-12-01', 50), e('c', 'IEC_62196_T2_COMBO', 'AVAILABLE', '2026-12-01', 50)] }]);
   assert.deepEqual([p.ac, p.dc, p.aus], [[1, 22], [1, 50], { ac: '2026-12-01T10:00:00Z', dc: null }]);
 }
+// Autodatenbank: jeder Datensatz vollständig, und die Ladeleistung je Säule stimmt
+{
+  const L = JSON.parse(fs.readFileSync(new URL('../seite/autos.json', import.meta.url))).autos, A = new Function(fs.readFileSync(new URL('../seite/autos.js', import.meta.url), 'utf8').replace(/^if \(typeof module.*$/m, '') + ';return Autos')();
+  for (const a of L) assert.deepEqual(A.fehler(a), [], 'Auto ' + a.id); assert.equal(new Set(L.map(a => a.id)).size, L.length, 'Auto-id doppelt');
+  const kw = (id, max, s) => +Math.min(max, A.anSaeule(s, A.bauen(L)[id].phasen)).toFixed(1);
+  assert.deepEqual([kw('grandland', 7.4, 22), kw('grandland', 7.4, 11), kw('grandland', 3.7, 22), kw('kuga', 3.7, 22), kw('ev2', 11, 22), kw('ev2', 22, 22), kw('ev2', 22, 11)], [7.4, 3.7, 3.7, 3.7, 11, 22, 11]);
+  assert.equal(+A.anSaeule(11, 2).toFixed(1), 7.4); assert(A.fehler({ ...L[1], akku_netto: 99 }).length); assert(A.fehler({ ...L[1], quellen: [] }).length); assert(!A.bauen([{ ...L[1], ac: [] }]).kuga);
+}
 console.log('Alle Prüfungen bestanden');

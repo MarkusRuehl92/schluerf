@@ -3,6 +3,7 @@
 Ladepreise für E-Autos rund um Amberg, Hirschau und Weiden.
 
 - `seite/` ist die Website. Alle Preise stehen in `seite/preise.json`.
+- `seite/autos.json` ist die Autodatenbank: ein Datensatz je Auto. `id` bleibt fest, `akku_brutto`/`akku_netto` in kWh, `ac` alle erhältlichen Bordlader in kW, `ac_phasen` 1 bis 3, `dc_kw` mittlere Schnellladeleistung (0 = kein DC), `verbrauch` in kWh/100 km ab Akku, `start` der voreingestellte Ladestand in %. Jeder Datensatz braucht `quellen` und `geprueft`. `node werkzeug/test.mjs` prüft ihn.
 - `werkzeug/preise-holen.mjs` holt montags und an jedem Monatsersten die Preise von Lidl, Kaufland, EWE Go, ADAC, LadeVerbundPlus und den Stadtwerken München. Ist eine Seite nicht lesbar oder ein Preis unplausibel, bleibt der alte Preis stehen.
 - `werkzeug/offene-daten.mjs` holt täglich die Pflichtmeldungen der Betreiber (Preise ohne Karte, neue Säulen) von MobiData BW.
 - Alle anderen Preise werden von Hand in `seite/preise.json` gepflegt.

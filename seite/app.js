@@ -1,5 +1,5 @@
 {
-const D = window.DATEN; D.car = D.cars.ev2;
+const D = window.DATEN; D.cars = Autos.bauen(window.AUTOS.autos); D.car = Object.values(D.cars)[0];
 const  $ = i => document.getElementById(i), KEY = 'stromspatz1';
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const z = (n, d = 2) => n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -22,7 +22,7 @@ const karten = () => {
 const hat = id => id === 'eigen' || S.meine.includes(id);
 const kwText = k => z(k, 1).replace(',0', '') + ' kW';
 // Einphasige Autos nutzen nur eine von drei Phasen: 22 kW ergeben 7,4 kW (32 A), 11 kW ergeben 3,7 kW (16 A)
-const anSaeule = kw => D.car.phasen === 1 && kw > 7.4 ? kw / 22 * 7.4 : kw;
+const anSaeule = kw => Autos.anSaeule(kw, D.car.phasen);
 const lad = (s, typ) => Rechner.ladung(D.car, { von: S.von, bis: S.bis, dauer: S.zeit ? S.dauer : 0, verlust: typ === 'ac' ? S.vAC : S.vDC, saeule: typ === 'ac' ? anSaeule(s ? s[typ][1] : 11) : s ? s[typ][1] : 100, auto: typ === 'ac' ? S.kw : D.car.dcKw });
 // Kostenlose Tarife zuerst; eigene Karten zählen wie kostenlose, weil sie schon da sind
 const rang = w => hat(w.id) ? 0 : w.stufe, vor = (a, b) => rang(a) - rang(b) || a.summe - b.summe;
@@ -46,9 +46,12 @@ function best(s, typ) {
 }
 
 function autoWahl() {
-  $('autos').innerHTML = Object.entries(D.cars).map(([k, c]) => `<button data-c="${k}" aria-pressed="${k === S.car}">${esc(c.name)}</button>`).join('');
+  // Bis vier Autos als Knöpfe, danach als Auswahlliste nach Marke
+  const alle = Object.entries(D.cars), knopf = alle.length <= 4; $('autos').hidden = !knopf; $('autoS').hidden = knopf;
+  if (knopf) $('autos').innerHTML = alle.map(([k, c]) => `<button data-c="${esc(k)}" aria-pressed="${k === S.car}">${esc(c.name)}</button>`).join('');
+  else { $('autoS').innerHTML = [...new Set(alle.map(x => x[1].marke))].sort((a, b) => a.localeCompare(b, 'de')).map(m => `<optgroup label="${esc(m)}">${alle.filter(x => x[1].marke === m).map(([k, c]) => `<option value="${esc(k)}">${esc(c.lang)}</option>`).join('')}</optgroup>`).join(''); $('autoS').value = S.car }
   $('kw').innerHTML = D.car.kw.map(([w, t]) => `<button data-kw="${w}" aria-pressed="${w === S.kw}">${esc(t)}</button>`).join(''); $('kwI').textContent = D.car.kwInfo; $('use').value = S.use;
-  $('autoN').textContent = D.car.lang; $('autoI').textContent = D.car.info; $('vDC').parentElement.hidden = $('typ').parentElement.hidden = $('typK').hidden = !D.car.dcKw;
+  $('autoN').textContent = D.car.lang; $('autoI').innerHTML = esc(D.car.info) + ' Quellen: ' + D.car.quellen.map(q => q.url ? `<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.titel)}</a>` : esc(q.titel)).join(', ') + '.'; $('vDC').parentElement.hidden = $('typ').parentElement.hidden = $('typK').hidden = !D.car.dcKw;
 }
 // Jedes Auto merkt sich Akkustand, Verbrauch und Lader selbst
 function nimmAuto(k) {
@@ -57,6 +60,7 @@ function nimmAuto(k) {
   const c = D.car; Object.assign(S, { von: c.von, bis: c.bis, use: c.use, kw: c.kw[0][0] }, S.je[k]); if (!c.dcKw) S.typ = 'ac';
   $('typ').value = S.typ; limit = 30; autoWahl(); alles();
 }
+$('autoS').onchange = e => nimmAuto(e.target.value);
 $('autos').onclick = e => { const k = e.target.dataset.c; if (k) nimmAuto(k) };
 function kopf() {
   const L = lad(null, 'ac');
@@ -65,7 +69,7 @@ function kopf() {
   $('old').style.width = `calc((100% - 10px) * ${S.von / 100})`;
   $('new').style.cssText = `left:calc(5px + (100% - 10px) * ${S.von / 100});width:calc((100% - 10px) * ${(L.bis - S.von) / 100})`;
   $('kwh').firstElementChild.textContent = '+ ' + z(L.netto, 1) + ' kWh' + (S.zeit ? ` = ${Math.round(L.bis)} %` : '');
-  $('sum').innerHTML = `<div><b>${z(L.brutto, 1)} kWh</b>bezahlst du (AC)</div><div><b>${z(L.verlust, 1)} kWh</b>gehen verloren</div><div><b>${Math.round(L.netto / S.use * 100)} km</b>${D.car.phasen ? 'elektrisch mehr' : 'mehr Reichweite'}</div>`;
+  $('sum').innerHTML = `<div><b>${z(L.brutto, 1)} kWh</b>bezahlst du (AC)</div><div><b>${z(L.verlust, 1)} kWh</b>gehen verloren</div><div><b>${Math.round(L.netto / S.use * 100)} km</b>${D.car.hybrid ? 'elektrisch mehr' : 'mehr Reichweite'}</div>`;
 }
 const reihe = (a, b) => (a.b ? 0 : 1) - (b.b ? 0 : 1) || (a.b ? rang(a.b) - rang(b.b) || (a.b.summe + (a.f?.eur || 0)) / a.L.brutto - (b.b.summe + (b.f?.eur || 0)) / b.L.brutto : 0) || a.km - b.km;
 const blick = (s, o) => { const km = Rechner.km(o[0], o[1], s.lat, s.lon), r = best(s, S.typ); return { s, km, f: fahrt(km, r.b), ...r } };
@@ -97,7 +101,7 @@ function kartenliste() {
 function auto() {
   const a = lad(null, 'ac'), v = Rechner.ladung(D.car, { von: 0, bis: 100, verlust: S.vAC, saeule: anSaeule(11), auto: S.kw });
   const r = (t, w) => `<div class="row n"><span>${t}</span><b>${w}</b></div>`;
-  $('akku').innerHTML = r('Akku brutto (eingebaut)', z(D.car.gross, 1) + ' kWh') + r('Akku netto (nutzbar, Schätzung)', z(D.car.net, 1) + ' kWh') + r('Strom ab Säule für 0 auf 100 %', z(v.brutto, 1) + ' kWh') + (S.von === 0 && S.bis === 100 && !S.zeit ? '' : r(`Strom ab Säule für ${ziel()}`, z(a.brutto, 1) + ' kWh')) + r(`Davon im Akku`, z(a.netto, 1) + ' kWh') + [11, 22].map(k => { const L = lad({ ac: [1, k] }, 'ac'); return r(`An ${k} kW: lädt mit ${kwText(Math.min(S.kw, anSaeule(k)))}`, zeit(L.min)) }).join('');
+  $('akku').innerHTML = r('Akku brutto (eingebaut)', z(D.car.gross, 1) + ' kWh') + r(D.car.netSicher ? 'Akku netto (nutzbar)' : 'Akku netto (nutzbar, Schätzung)', z(D.car.net, 1) + ' kWh') + r('Strom ab Säule für 0 auf 100 %', z(v.brutto, 1) + ' kWh') + (S.von === 0 && S.bis === 100 && !S.zeit ? '' : r(`Strom ab Säule für ${ziel()}`, z(a.brutto, 1) + ' kWh')) + r(`Davon im Akku`, z(a.netto, 1) + ' kWh') + [11, 22].map(k => { const L = lad({ ac: [1, k] }, 'ac'); return r(`An ${k} kW: lädt mit ${kwText(Math.min(S.kw, anSaeule(k)))}`, zeit(L.min)) }).join('');
 }
 // Ob gerade etwas frei ist, fragt die App beim Öffnen einer Säule live bei MobiData BW ab
 const API = 'https://api.mobidata-bw.de/ocpdb/api/public'; let quellen = null;
@@ -297,7 +301,7 @@ $('info').innerHTML = [`Standorte: Ladesäulenregister der Bundesnetzagentur, St
 $('ort').innerHTML = (kannOrt ? `<option>${HIER}</option>` : '') + Object.keys(orte).sort((a, b) => a.localeCompare(b, 'de')).map(o => `<option>${esc(o)}</option>`).join('');
 const start = d => {
   let l = null; try { l = JSON.parse(localStorage.getItem(KEY)) } catch (e) {}
-  S = { ...S0, ...l, tab: 'karte', ...d }; S.eig = { ...S0.eig, ...S.eig }; if (!orte[S.ort]) S.ort = 'Amberg'; if (!D.cars[S.car]) S.car = 'ev2'; D.car = D.cars[S.car]; if (!D.car.dcKw) S.typ = 'ac'; if (!D.car.kw.some(k => k[0] === S.kw)) S.kw = D.car.kw[0][0]; autoWahl();
+  S = { ...S0, ...l, tab: 'karte', ...d }; S.eig = { ...S0.eig, ...S.eig }; if (!orte[S.ort]) S.ort = 'Amberg'; if (!D.cars[S.car]) { S.car = Object.keys(D.cars)[0]; const c = D.cars[S.car]; Object.assign(S, { von: c.von, bis: c.bis, use: c.use, kw: c.kw[0][0] }) } D.car = D.cars[S.car]; if (!D.car.dcKw) S.typ = 'ac'; if (!D.car.kw.some(k => k[0] === S.kw)) S.kw = D.car.kw[0][0]; autoWahl();
   for (const k of ['q', 'sort', 'ort', 'typ', 'vAC', 'vDC', 'use', 'nM']) $(k).value = S[k];
   $('eigN').value = S.eig.n; $('eigA').value = S.eig.a; $('eigD').value = S.eig.d; $('eigF').value = S.eig.f; alles();
   // Schon erlaubt? Dann beim Start gleich orten, ohne nachzufragen
