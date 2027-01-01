@@ -93,6 +93,18 @@ export function neue(offen, stationen) {
   return [...je.values()];
 }
 
+// Zählt die Ladepunkte, die der Betreiber selbst meldet: {ac: [Anzahl, kW], dc: [...]}. Reine CHAdeMO-Stecker zählen nicht (passen nicht ans CCS-Auto).
+export function punkte(locs) {
+  const r = { ac: new Map(), dc: new Map() };
+  for (const l of locs) for (const e of l.evses || []) {
+    const c = (e.connectors || []).filter(c => c.standard !== 'CHADEMO'); if (!c.length || e.status === 'REMOVED') continue;
+    const typ = c.some(c => !/^AC/.test(c.power_type)) ? 'dc' : 'ac', kw = Math.round(Math.max(...c.map(c => c.max_electric_power || 0)) / 1000);
+    r[typ].set(evse(e.evse_id) || e.uid, [kw, e.status]);
+  }
+  const z = m => m.size ? [m.size, Math.max(...[...m.values()].map(x => x[0]))] : null, st = m => [...m.values()].map(x => x[1]);
+  return { ac: z(r.ac), dc: z(r.dc), status: { ac: st(r.ac), dc: st(r.dc) } };
+}
+
 export function auswerten(stationen, meldungen, register, tarife, heute) {
   const T = new Map(tarife.map(t => [t.original_id, tarif(t)])), { treffer, offen } = zuordnen(stationen, meldungen, register), G = {}, dazu = neue(offen, stationen);
   for (const s of dazu) { for (const l of s._l) treffer.push([l, s, 1]); delete s._l }
@@ -109,8 +121,16 @@ export function auswerten(stationen, meldungen, register, tarife, heute) {
       }
     }
   }
+  const abgleich = [], je = {}, perId = new Map([...stationen, ...dazu].map(s => [s.id, s]));
+  for (const [l, s] of treffer) (je[s.id] ??= []).push(l);
+  for (const [id, locs] of Object.entries(je)) {
+    const p = punkte(locs), s = perId.get(id), x = t => t ? t.join('×') : '–';
+    G[id].punkte = { ac: p.ac, dc: p.dc };
+    if (['ac', 'dc'].some(t => (s[t]?.[0] || 0) !== (p[t]?.[0] || 0))) abgleich.push(`${s.op}, ${s.street}, ${s.city} [sicher ${G[id].sicher}, ${locs.length} Meldung(en)]: Register AC ${x(s.ac)} DC ${x(s.dc)} | gemeldet AC ${x(p.ac)} DC ${x(p.dc)}`);
+    abgleich.stand = [...(abgleich.stand || []), `${s.op}/${s.city}: ${[...p.status.ac.map(a => 'ac ' + a), ...p.status.dc.map(a => 'dc ' + a)].join(', ')} (${locs[0].source}, ${locs[0].last_updated})`];
+  }
   for (const g of Object.values(G)) for (const k of ['block', 'start']) if (!Object.keys(g[k]).length) delete g[k];
-  return { G, offen, dazu };
+  return { G, offen, dazu, abgleich };
 }
 
 // Regeln der Schnittstelle: Abfragen ab 500 Einträgen oder mit offset sind begrenzt, bei 429 später erneut fragen.

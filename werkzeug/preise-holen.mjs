@@ -127,6 +127,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const box = {}; new Function('window', fs.readFileSync(fileURLToPath(new URL('../seite/daten.js', import.meta.url)), 'utf8'))(box);
     const r = await offeneDaten(box.DATEN.stations, async url => JSON.parse(await holen(url, 180000)), heute);
     zeilen.push(`✓ Betreiber-Meldungen: ${gemeldet(P, r.G, heute, r.dazu)}, ${Object.keys(r.G).length} zugeordnet (Meldungen, Register, Tarife: ${r.zahl.join(', ')})`);
+    zeilen.push(`Anschlusszahlen weichen ab bei ${r.abgleich.length} Säulen:`, ...r.abgleich.map(a => '≠ ' + a), ...(r.abgleich.stand || []).map(a => '· ' + a));
     zeilen.push('  Neu aufgenommen: ' + (r.dazu.map(s => `${s.op}, ${s.street}, ${s.city}`).join(' | ') || 'keine'));
   } catch (e) {
     const a = P.abruf['Betreiber-Meldungen']; P.abruf['Betreiber-Meldungen'] = { ok: false, am: a?.am ?? null }; hinweise(P, heute);
