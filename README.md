@@ -11,3 +11,4 @@ Ladepreise für E-Autos rund um Amberg, Hirschau und Weiden.
 
 Quellen: Betreiber-Meldungen über MobiData BW (NVBW, dl-de/by-2-0; EnBW AG und Eco-Movement CC BY 4.0), Ladesäulenregister der Bundesnetzagentur (CC BY 4.0), Karte TopPlusOpen © BKG 2026 (dl-de/by-2-0), Preise laut Angaben in der App.
 - Für Plug-in-Hybride vergleicht die App Laden mit Benzin (`benzin_leer` in `seite/autos.json`). Der E10-Preis für Amberg kommt einmal am Tag von benzinpreis-aktuell.de und steht unter `sprit` in `seite/preise.json`.
+- Verbrauch und Reichweite richten sich nach der Tagestemperatur (`wetter` in `seite/preise.json`, Open-Meteo.com, CC BY 4.0; Kurve `kalt` in `seite/rechner.js`).

@@ -95,9 +95,19 @@ export function sprit(P, text, heute) {
   P.sprit = { e10, am, quelle: 'benzinpreis-aktuell.de, Amberg' }; return `E10 ${e10} vom ${am}`;
 }
 
+// Temperatur für die nächsten Tage (Mittel von 7 bis 20 Uhr), damit auch ein ausgefallener Lauf nicht stört
+export const WETTER = 'https://api.open-meteo.com/v1/forecast?latitude=49.54&longitude=11.95&hourly=temperature_2m&timezone=Europe%2FBerlin&forecast_days=7';
+export function wetter(P, text, heute) {
+  const h = JSON.parse(text).hourly, s = {};
+  h.time.forEach((t, i) => { const [d, u] = t.split('T'), g = h.temperature_2m[i]; if (d >= heute && +u.slice(0, 2) >= 7 && +u.slice(0, 2) <= 20 && Number.isFinite(g)) (s[d] ||= []).push(g) });
+  const tage = Object.fromEntries(Object.entries(s).filter(([, g]) => g.length >= 10).map(([d, g]) => [d, Math.round(g.reduce((a, b) => a + b) / g.length * 10) / 10]));
+  if (!(heute in tage) || Object.values(tage).some(g => g < -35 || g > 45)) throw new Error('keine brauchbare Vorhersage');
+  P.wetter = { am: heute, quelle: 'Open-Meteo.com', tage }; return `heute ${tage[heute]} °C, ${Object.keys(tage).length} Tage`;
+}
+
 export function schreiben(P) {
   const J = JSON.stringify, z = o => Object.entries(o).map(([k, v]) => `    ${J(k)}: ${J(v)}`).join(',\n');
-  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "sprit": ${J(P.sprit || null)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "gemeldet": {\n${z(P.gemeldet || {})}\n  },\n  "neu": [\n${(P.neu || []).map(s => '    ' + J(s)).join(',\n')}\n  ],\n  "aktionen": [\n${(P.aktionen || []).map(a => '    ' + J(a)).join(',\n')}\n  ],\n  "funde": [\n${(P.funde || []).map(f => '    ' + J(f)).join(',\n')}\n  ],\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
+  return `{\n  "geprueft": ${J(P.geprueft)},\n  "hinweis": ${J(P.hinweis)},\n  "sprit": ${J(P.sprit || null)},\n  "wetter": ${J(P.wetter || null)},\n  "abruf": {\n${z(P.abruf)}\n  },\n  "betreiber": {\n${z(P.betreiber)}\n  },\n  "einzeln": {\n${z(P.einzeln)}\n  },\n  "gemeldet": {\n${z(P.gemeldet || {})}\n  },\n  "neu": [\n${(P.neu || []).map(s => '    ' + J(s)).join(',\n')}\n  ],\n  "aktionen": [\n${(P.aktionen || []).map(a => '    ' + J(a)).join(',\n')}\n  ],\n  "funde": [\n${(P.funde || []).map(f => '    ' + J(f)).join(',\n')}\n  ],\n  "karten": [\n${P.karten.map(k => '    ' + J(k)).join(',\n')}\n  ]\n}\n`;
 }
 
 export async function lauf(P, holen, heute) {
@@ -148,6 +158,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     zeilen.push(`✗ Betreiber-Meldungen: ${e.message} (alte Preise bleiben)`);
   }
   try { zeilen.push('· Spritpreis: ' + sprit(P, alsText(await holen(SPRIT)), heute)) } catch (e) { zeilen.push(`✗ Spritpreis: ${e.message} (alter Wert bleibt)`) }
+  try { zeilen.push('· Wetter: ' + wetter(P, await holen(WETTER), heute)) } catch (e) { zeilen.push(`✗ Wetter: ${e.message} (alte Vorhersage bleibt)`) }
   zeilen.push(...await pruefen(P, holen, heute, h => alsText(h) + ' ' + alsRohtext(h)), ...await suchen(P, holen, heute)); hinweise(P, heute); // täglich, weil Feeds nur die letzten Meldungen zeigen
   const neu = schreiben(P); JSON.parse(neu);
   fs.writeFileSync(DATEI, neu);

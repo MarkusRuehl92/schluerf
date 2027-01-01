@@ -12,6 +12,14 @@ const Rechner = (() => {
     const min = brutto / kw * 60 * 1.05; // 5 % Zuschlag, weil die Leistung gegen Ende sinkt
     return { netto, brutto, verlust: brutto - netto, kw, min, steht: min, bis: o.bis };
   }
+  // Verbrauch je nach Außentemperatur, 1 = Jahresschnitt (10 °C). Gegenüber 20 °C sind das bei 0 °C rund 26 % mehr (ADAC 21 bis 30 %, Recurrent 28 %).
+  const KURVE = [[-10, 1.29], [-5, 1.22], [0, 1.145], [5, 1.07], [10, 1], [15, .94], [20, .91], [25, .92], [30, .95], [35, 1]];
+  function kalt(t) {
+    if (t == null || !isFinite(t)) return 1;
+    const i = KURVE.findIndex(p => t <= p[0]); if (i === 0) return KURVE[0][1]; if (i < 0) return KURVE.at(-1)[1];
+    const [a, x] = KURVE[i - 1], [b, y] = KURVE[i]; return x + (y - x) * (t - a) / (b - a);
+  }
+  const kaltBenzin = t => 1 + (kalt(t) - 1) * .4; // Benzin steigt bei Kälte auch, aber deutlich weniger
   function block(b, min) {
     if (!b || min <= b[0]) return 0;
     const f = (min - b[0]) * b[1];
@@ -45,6 +53,6 @@ const Rechner = (() => {
     const p = Math.PI / 180, x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2;
     return 12742 * Math.asin(Math.sqrt(x));
   };
-  return { ladung, block, kartenpreis, wege, km };
+  return { kalt, kaltBenzin, ladung, block, kartenpreis, wege, km };
 })();
 if (typeof module !== 'undefined') module.exports = Rechner;

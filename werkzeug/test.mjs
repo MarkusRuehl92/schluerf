@@ -1,5 +1,5 @@
 // Prüft das Auslesen an nachgebauten Seitenausschnitten: node werkzeug/test.mjs
-import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, schreiben, sprit, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten, punkte } from './offene-daten.mjs'; import { lesen, suchen, senkungen, pruefen } from './aktionen.mjs';
+import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, schreiben, sprit, wetter, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten, punkte } from './offene-daten.mjs'; import { lesen, suchen, senkungen, pruefen } from './aktionen.mjs';
 const S = {
   'Lidl Plus': '<p>Der Discount-Preis je Kilowattstunde mit Lidl Plus betr&auml;gt:</p><p><b>AC:</b> 0,29€ je kWh</p><p>DC: 0,44&nbsp;€ je kWh</p><p>HPC: 0,47€ je kWh</p>',
   'Kaufland': '<p>für 27 Cent/kWh (AC)</p><h3>Wie viel kostet der Ladevorgang mit der Kaufland-App?</h3><li>AC: 0,29 Euro je kWh</li><li>DC: 0,44 Euro je kWh</li><li>HPC: 0,47 Euro</li><h3>Wie viel kostet der Ad-hoc-Ladevorgang?</h3><li>AC: 0,48 Euro je kWh</li><li>DC: 0,55 Euro je kWh</li>',
@@ -119,5 +119,12 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   sprit(P, s('2,05', '03.01.2027'), '2027-01-04'); assert.deepEqual([P.sprit.e10, P.sprit.am], [2.05, '2027-01-03']);
   for (const x of [s('0,20', '04.01.2027'), s('3,20', '04.01.2027'), 'Bitte bestätigen']) assert.throws(() => sprit(P, x, '2027-01-04'));
   assert.equal(JSON.parse(schreiben(P)).sprit.e10, 2.05);
+}
+// Wetter: Mittel über den Tag, Unsinn wird abgelehnt
+{
+  const P = lade(), tag = (d, g) => Array.from({ length: 24 }, (_, i) => [`${d}T${String(i).padStart(2, '0')}:00`, i < 7 || i > 20 ? -20 : g]), m = l => JSON.stringify({ hourly: { time: l.map(x => x[0]), temperature_2m: l.map(x => x[1]) } });
+  wetter(P, m([...tag('2027-01-04', -1.5), ...tag('2027-01-05', 3)]), '2027-01-04'); assert.deepEqual(P.wetter.tage, { '2027-01-04': -1.5, '2027-01-05': 3 });
+  assert.equal(JSON.parse(schreiben(P)).wetter.tage['2027-01-05'], 3);
+  assert.throws(() => wetter(P, m(tag('2027-01-04', 80)), '2027-01-04')); assert.throws(() => wetter(P, '<html>', '2027-01-04')); assert.throws(() => wetter(P, m(tag('2027-01-03', 3)), '2027-01-04'));
 }
 console.log('Alle Prüfungen bestanden');

@@ -35,6 +35,8 @@
     if (a.preis) for (const s of wo) { s[a.typ === 'ac' ? 'pa' : 'pd'] = [a.preis, a.preis]; s.info[a.typ] = { quelle: 'Aktionspreis', am: a.am, sicher: 1, block: s.info[a.typ]?.block || null, start: 0, akt: a } }
   }
   D.funde = P.funde || [];
+  const jetzt = new Date(), tag = `${jetzt.getFullYear()}-${String(jetzt.getMonth() + 1).padStart(2, '0')}-${String(jetzt.getDate()).padStart(2, '0')}`;
+  D.temp = P.wetter?.tage?.[tag] ?? null; // Vorhersage für heute, fehlt sie: Jahresschnitt
   D.sprit = P.sprit?.e10 && tage(P.sprit.am) <= 10 ? P.sprit.e10 : null; // zu alt: dann lieber kein Vergleich
   const stufe = c => c.fee ? 2 : c.once ? 1 : 0;
   D.cards = [...P.karten].sort((a, b) => stufe(a) - stufe(b));
