@@ -30,7 +30,7 @@ const rang = w => hat(w.id) ? 0 : w.stufe, vor = (a, b) => rang(a) - rang(b) || 
 const GRENZE = { ac: [.45, .55], dc: [.50, .65] };
 const ampel = (w, L, typ) => { if (!w) return 'x'; const p = w.summe / L.brutto; return p <= GRENZE[typ][0] + 1e-9 ? 'g' : p <= GRENZE[typ][1] + 1e-9 ? 'm' : 'r' };
 // Verbrauch heute: Richtwert des Autos je nach Außentemperatur. Selbst eingetragene Werte gelten unverändert.
-const eigen = () => S.use !== D.car.use, verbrauch = () => eigen() ? S.use : S.use * Rechner.kalt(D.temp), grad = () => eigen() || D.temp == null ? '' : ` bei ${z(D.temp, 0).replace('-', '−')} °C`;
+const eigen = () => S.use !== D.car.use, verbrauch = () => eigen() ? S.use : S.use * Rechner.kalt(D.temp), grad = () => eigen() || D.temp == null ? '' : ` bei ${z(D.temp, 0).replace('-', '−')}\u00a0°C`;
 // Nur bei Plug-in-Hybriden: Strom je 100 km gegen Benzin mit leerem Akku. Der Spritpreis läuft im Hintergrund mit.
 const benzin = (w, L) => { const c = D.car; if (!c.hybrid || !c.leer || !D.sprit || !w) return null; const strom = w.summe / L.netto * verbrauch(), b = c.leer * D.sprit * (eigen() ? 1 : Rechner.kaltBenzin(D.temp)), d = b - strom; return { d, art: Math.abs(d) < b * .05 ? 'gleich' : d > 0 ? 'laden' : 'benzin' } };
 const benzinText = v => v.art === 'laden' ? `Laden lohnt sich: etwa ${eur(v.d)} je 100 km günstiger als Benzin` : v.art === 'gleich' ? 'Laden und Benzin kosten hier etwa gleich viel' : `Lohnt sich nicht: Benzin ist etwa ${eur(-v.d)} je 100 km günstiger`;
@@ -109,7 +109,7 @@ function kartenliste() {
 function auto() {
   const a = lad(null, 'ac'), v = Rechner.ladung(D.car, { von: 0, bis: 100, verlust: S.vAC, saeule: anSaeule(11), auto: S.kw });
   const r = (t, w) => `<div class="row n"><span>${t}</span><b>${w}</b></div>`;
-  $('akku').innerHTML = r(`Strom für ${ziel()}`, z(a.brutto, 1) + ' kWh') + [11, 22].map(k => r(`Dauer an ${k} kW`, zeit(lad({ ac: [1, k] }, 'ac').min))).join('') + r(`Reichweite${D.car.hybrid ? ' elektrisch' : ''}, voller Akku${grad() ? ', heute' + grad() : ''}`, Math.round(D.car.net / verbrauch() * 100) + ' km');
+  $('akku').innerHTML = r(`Strom für ${ziel()}`, z(a.brutto, 1) + ' kWh') + [11, 22].map(k => r(`Dauer an ${k} kW`, zeit(lad({ ac: [1, k] }, 'ac').min))).join('') + r(grad() ? `${D.car.hybrid ? 'Elektrisch' : 'Reichweite'} heute${grad()}, voll` : `${D.car.hybrid ? 'Elektrisch' : 'Reichweite'}, voller Akku`, Math.round(D.car.net / verbrauch() * 100) + ' km');
   $('akku2').innerHTML = (grad() ? r(`Verbrauch heute${grad()}`, z(verbrauch(), 1) + ' kWh/100 km') + r('Verbrauch im Jahresschnitt', z(S.use, 1) + ' kWh/100 km') + r('Reichweite im Jahresschnitt', Math.round(D.car.net / S.use * 100) + ' km') : '') + r('Akku brutto (eingebaut)', z(D.car.gross, 1) + ' kWh') + r(D.car.netSicher ? 'Akku netto (nutzbar)' : 'Akku netto (nutzbar, Schätzung)', z(D.car.net, 1) + ' kWh') + r('Strom ab Säule für 0 auf 100 %', z(v.brutto, 1) + ' kWh') + (S.von === 0 && S.bis === 100 && !S.zeit ? '' : r(`Strom ab Säule für ${ziel()}`, z(a.brutto, 1) + ' kWh')) + r(`Davon im Akku`, z(a.netto, 1) + ' kWh') + [11, 22].map(k => { const L = lad({ ac: [1, k] }, 'ac'); return r(`An ${k} kW: lädt mit ${kwText(Math.min(S.kw, anSaeule(k)))}`, zeit(L.min)) }).join('');
 }
 // Ob gerade etwas frei ist, fragt die App beim Öffnen einer Säule live bei MobiData BW ab
