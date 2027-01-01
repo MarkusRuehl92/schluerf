@@ -189,7 +189,7 @@ function detail(id, tw) {
 <p class="dim s" style="margin-top:18px">Eigene Preise bleiben nur auf diesem Gerät. Entscheidend ist der Preis, den Säule oder App vor dem Start anzeigen.</p></div>`;
   if (!$('dlg').open) $('dlg').showModal();
   $('zu').onclick = () => $('dlg').close();
-  if ($('zk')) $('zk').onclick = () => { $('dlg').close(); if (s[typ]) S.typ = $('typ').value = typ; S.tab = 'karte'; alles(); M.setView([s.lat, s.lon], 14.5) };
+  if ($('zk')) $('zk').onclick = () => { $('dlg').close(); folge(false); if (s[typ]) S.typ = $('typ').value = typ; S.tab = 'karte'; alles(); M.setView([s.lat, s.lon], 14.5) };
   $('fv').onclick = () => { S.favs = f ? S.favs.filter(x => x !== id) : [...S.favs, id]; alles(); detail(id, typ) };
   $('falsch').onclick = () => { $('ef').hidden = !$('ef').hidden; $('falsch').setAttribute('aria-expanded', !$('ef').hidden); if (!$('ef').hidden) $('ep').focus() };
   $('ef').onsubmit = ev => {
@@ -206,7 +206,8 @@ $('dlg').addEventListener('click', e => e.target === $('dlg') && $('dlg').close(
 // Karte: Leaflet mit fest eingebauten Ausschnitten von TopPlusOpen
 let M = null, haufen = null, blau = null, stand = '';
 const ZIEL = { Amberg: [49.4454, 11.8583, 13], Hirschau: [49.5437, 11.9463, 13], Weiden: [49.672, 12.152, 13] };
-function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 76], paddingBottomRight: [16, 60] }) }
+let folgen = false;
+function springe(r) { if (folgen) folge(false); r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 76], paddingBottomRight: [16, 60] }) }
 const RAND = () => L.latLngBounds(L.CRS.EPSG3857.unproject(L.point(1280419, 6312674)), L.CRS.EPSG3857.unproject(L.point(1395075, 6428858)));
 const rahmen = () => M.setMinZoom(M.getBoundsZoom(RAND(), true)); // Karte füllt immer das ganze Feld
 function kartenbau() {
@@ -226,6 +227,7 @@ function kartenbau() {
     const k = c.getAllChildMarkers().map(m => m.options), a = k.map(m => m.preis).filter(x => x != null), f = [...'gmrx'].find(x => k.some(m => m.ampel === x)), n = c.getChildCount(), g = n > 9 ? 68 : 62;
     return L.divIcon({ className: 'grp a ' + f, iconSize: [g, g], html: `${n}<small>${a.length ? 'ab ' + z(Math.min(...a)) : 'offen'}</small>` });
   } }).addTo(M);
+  M.on('dragstart', () => folge(false)); haufen.on('clusterclick', () => folge(false));
   haufen.on('click', e => detail(e.layer.options.id));
   // Blaue Kärtchen für Aktionen von heute: immer sichtbar, auch wenn gerade die andere Ladeart gewählt ist
   M.createPane('blau').style.zIndex = 640; M.createPane('ich').style.zIndex = 630; // eigener Standort über den Säulen
@@ -266,19 +268,37 @@ let ich = null;
 const kannOrt = window.EIGENE_SEITE && 'geolocation' in navigator;
 let woT = 0;
 function wo(t) { // Knopf bleibt ein Symbol, Meldungen erscheinen kurz darunter
-  clearTimeout(woT); $('wo').classList.toggle('an', t === HIER); $('woI').hidden = t === HIER; $('woI').textContent = t;
+  clearTimeout(woT); $('woI').hidden = t === HIER; $('woI').textContent = t;
   if (t !== HIER && t !== 'Suche …') woT = setTimeout(() => $('woI').hidden = true, t.length > 60 ? 15000 : 7000);
 }
-let sucht = false;
+// Laufender Standort: solange die App offen ist, meldet das Handy jede Bewegung (etwa jede Sekunde).
+// Nach einem Tipp auf den Knopf folgt die Karte, bis man sie selbst verschiebt oder woanders hinspringt.
+let sucht = false, lauf = null, letzte = null, gerechnet = null;
+function folge(an) { folgen = an; $('wo').classList.toggle('an', an); $('wo').setAttribute('aria-pressed', an) }
+function punkt(c) { ich ? ich.setLatLng(c) : ich = L.circleMarker(c, { pane: 'ich', radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(M).bindTooltip('Du bist hier') }
+function bewegt(p) {
+  const c = [p.coords.latitude, p.coords.longitude]; letzte = p; orte[HIER] = c;
+  if (!M || !RAND().contains(c)) return;
+  punkt(c);
+  if (folgen && S.tab === 'karte' && !$('dlg').open && M.latLngToContainerPoint(c).distanceTo(M.getSize().divideBy(2)) > 4) M.panTo(c, { animate: true, duration: .4 });
+  // Entfernungen und Tipp erst nach 150 m neu rechnen, sonst springt die Liste ständig
+  if (S.ort === HIER && !$('dlg').open && (!gerechnet || Rechner.km(...gerechnet, ...c) > .15)) { gerechnet = c; if (S.tab === 'karte') tipp(); if (S.tab === 'laden') liste() }
+}
+function mitlaufen() {
+  if (lauf != null || document.hidden) return;
+  lauf = navigator.geolocation.watchPosition(bewegt, e => { if (e.code === 1) { anhalten(); mit = false; folge(false) } }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
+}
+function anhalten() { if (lauf != null) navigator.geolocation.clearWatch(lauf); lauf = null }
+let mit = false; document.addEventListener('visibilitychange', () => { if (document.hidden) anhalten(); else if (mit) mitlaufen() }); // im Hintergrund aus, spart Akku
 function orten(leise) {
   if (sucht) return; sucht = true; // läuft schon eine Messung, nicht doppelt starten
   if (!leise) wo('Suche …');
   const da = p => {
-    sucht = false; const c = [p.coords.latitude, p.coords.longitude], m = p.coords.accuracy; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; wo(HIER);
+    sucht = false; const c = [p.coords.latitude, p.coords.longitude], m = p.coords.accuracy; letzte = p; gerechnet = c; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; wo(HIER); mit = true; mitlaufen();
     if (M && RAND().contains(c)) {
-      ich ? ich.setLatLng(c) : ich = L.circleMarker(c, { pane: 'ich', radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(M).bindTooltip('Du bist hier');
-      alles(); if (!leise && S.tab === 'karte') setTimeout(() => M.setView(c, Math.max(13, M.getZoom()), { animate: false }), 350); // erst laufende Bewegung enden lassen
-      if (!leise) { wo(`Standort aktualisiert, auf etwa ${m < 1000 ? Math.max(5, Math.round(m / 5) * 5) + ' m' : z(m / 1000, 1) + ' km'} genau`); $('wo').classList.add('an'); clearTimeout(woT); woT = setTimeout(() => $('woI').hidden = true, 2500) }
+      punkt(c); alles();
+      if (!leise && S.tab === 'karte') { folge(false); setTimeout(() => { M.setView(orte[HIER], Math.max(13, M.getZoom()), { animate: false }); folge(true) }, 350) } // erst laufende Bewegung enden lassen
+      if (!leise) { wo(`Standort läuft mit, auf etwa ${m < 1000 ? Math.max(5, Math.round(m / 5) * 5) + ' m' : z(m / 1000, 1) + ' km'} genau`); clearTimeout(woT); woT = setTimeout(() => $('woI').hidden = true, 2500) }
     } else { if (!leise) wo('Dein Standort liegt außerhalb der Karte'); alles() }
   };
   const weg = e => {
@@ -292,6 +312,7 @@ function orten(leise) {
   // Auf Knopfdruck immer neu und genau messen (GPS), sonst ungefähr über WLAN und Funkzelle. Beim Start reicht der schnelle Standort.
   const geo = navigator.geolocation, genau = { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }, grob = { enableHighAccuracy: false, timeout: 10000, maximumAge: leise ? 300000 : 0 };
   const [a, b] = leise ? [grob, genau] : [genau, grob];
+  if (!leise && lauf != null && letzte && Date.now() - letzte.timestamp < 5000) return da(letzte); // läuft schon mit: sofort hinspringen
   geo.getCurrentPosition(da, e => e.code === 1 ? weg(e) : geo.getCurrentPosition(da, weg, b), a);
 }
 if (kannOrt) { $('wo').hidden = false; $('wo').onclick = () => orten(false) }
@@ -332,8 +353,8 @@ const start = d => {
   S = { ...S0, ...l, tab: 'karte', ...d }; S.eig = { ...S0.eig, ...S.eig }; if (!orte[S.ort]) S.ort = 'Amberg'; if (!D.cars[S.car]) { S.car = Object.keys(D.cars)[0]; const c = D.cars[S.car]; Object.assign(S, { von: c.von, bis: c.bis, use: c.use, kw: c.kw[0][0] }) } D.car = D.cars[S.car]; if (S.car === 'grandland' && S.use === 22) S.use = 20; if (S.je.grandland?.use === 22) S.je.grandland.use = 20; /* alter Richtwert war zu hoch */ if (!D.car.dcKw) S.typ = 'ac'; if (!D.car.kw.some(k => k[0] === S.kw)) S.kw = D.car.kw[0][0]; autoWahl();
   for (const k of ['q', 'sort', 'ort', 'typ', 'vAC', 'vDC', 'use', 'nM']) $(k).value = S[k];
   $('eigN').value = S.eig.n; $('eigA').value = S.eig.a; $('eigD').value = S.eig.d; $('eigF').value = S.eig.f; alles();
-  // Schon erlaubt? Dann beim Start gleich orten, ohne nachzufragen
-  if (kannOrt) navigator.permissions?.query({ name: 'geolocation' }).then(p => p.state === 'granted' && orten(true)).catch(() => {});
+  // Standort startet beim Öffnen von selbst; das Handy fragt dabei, falls er noch nicht dauerhaft erlaubt ist
+  if (kannOrt) Promise.resolve(navigator.permissions?.query({ name: 'geolocation' })).then(p => p?.state === 'denied' || orten(true), () => orten(true));
 };
 // Vom Home-Bildschirm bleibt die App oft tagelang offen: am neuen Tag neu laden
 const tag0 = new Date().toDateString(); if (window.EIGENE_SEITE) document.addEventListener('visibilitychange', () => !document.hidden && new Date().toDateString() !== tag0 && location.reload());
