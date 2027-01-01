@@ -201,7 +201,7 @@ $('dlg').addEventListener('click', e => e.target === $('dlg') && $('dlg').close(
 // Karte: Leaflet mit fest eingebauten Ausschnitten von TopPlusOpen
 let M = null, haufen = null, blau = null, stand = '';
 const ZIEL = { Amberg: [49.4454, 11.8583, 13], Hirschau: [49.5437, 11.9463, 13], Weiden: [49.672, 12.152, 13] };
-function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 130], paddingBottomRight: [16, 60] }) }
+function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 76], paddingBottomRight: [16, 60] }) }
 const RAND = () => L.latLngBounds(L.CRS.EPSG3857.unproject(L.point(1280419, 6312674)), L.CRS.EPSG3857.unproject(L.point(1395075, 6428858)));
 const rahmen = () => M.setMinZoom(M.getBoundsZoom(RAND(), true)); // Karte füllt immer das ganze Feld
 function kartenbau() {
