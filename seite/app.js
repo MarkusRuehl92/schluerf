@@ -102,27 +102,36 @@ function auto() {
 const API = 'https://api.mobidata-bw.de/ocpdb/api/public'; let quellen = null;
 const hole = u => fetch(API + u, { signal: AbortSignal.timeout(9000) }).then(r => { if (!r.ok) throw 0; return r.json() });
 const LADEN = ['lidl', 'kaufland', 'aldi'];
-async function belegung(s, typ) {
-  const sag = (t, f) => { if (offen === s.id && $('frei')) { $('frei').hidden = false; $('frei').className = 'n frei a ' + f; $('frei').textContent = t } };
-  if (s.aus[typ]) return sag(`Laut Betreiber seit ${D.tag(s.aus[typ])} nicht in Betrieb`, 'r');
+// Live-Belegung: für jede Anschlussart der Säule eine eigene Zeile, damit sie zu „1 × AC · 1 × DC“ darüber passt
+async function belegung(s) {
+  const arten = ['ac', 'dc'].filter(t => s[t]), zeile = {};
+  const zeigen = () => {
+    if (offen !== s.id || !$('frei') || !arten.some(t => zeile[t])) return;
+    $('frei').hidden = false; $('frei').innerHTML = arten.map(t => { const [text, f] = zeile[t] || ['keine Live-Meldung', 'x']; return `<span class="n frei a ${f}"><b>${t.toUpperCase()}:</b> ${esc(text)}</span>` }).join('');
+  };
+  for (const t of arten) if (s.aus[t]) zeile[t] = [`laut Betreiber seit ${D.tag(s.aus[t])} außer Betrieb`, 'r'];
+  zeigen();
   if (!window.EIGENE_SEITE || !s.live.length) return;
   try {
     quellen ??= hole('/v1/sources').catch(() => { quellen = null; return { items: [] } });
     const [q, ...o] = await Promise.all([quellen, ...s.live.slice(0, 4).map(i => hole('/ocpi/2.2/locations/' + encodeURIComponent(i)))]), jetzt = Date.now();
-    const p = new Map();
+    const am = Math.min(...o.map(l => new Date(q.items.find(x => x.uid === l.source)?.realtime_data_updated_at || NaN))), p = { ac: new Map(), dc: new Map() };
     for (const l of o) for (const e of l.evses || []) {
       const c = (e.connectors || []).filter(c => c.standard !== 'CHADEMO'); // passt an keines der Autos
-      if (c.length && e.status !== 'REMOVED' && c.some(c => !/^AC/.test(c.power_type)) === (typ === 'dc')) p.set(e.evse_id || e.uid, [e.status, +new Date(e.last_updated || l.last_updated)]);
+      if (c.length && e.status !== 'REMOVED') p[c.some(c => !/^AC/.test(c.power_type)) ? 'dc' : 'ac'].set(e.evse_id || e.uid, [e.status, +new Date(e.last_updated || l.last_updated)]);
     }
-    const v = [...p.values()], n = k => v.filter(x => k.includes(x[0])).length, frei = n(['AVAILABLE']), zu = n(['CHARGING', 'BLOCKED', 'RESERVED']), defekt = n(['OUTOFORDER']), aus = n(['INOPERATIVE']), neu = Math.max(...v.map(x => x[1]));
-    if (!(frei + zu + defekt + aus) || jetzt - neu > 14 * 864e5) return; // zwei Wochen ohne Änderung: keine brauchbare Live-Meldung
-    const am = Math.min(...o.map(l => new Date(q.items.find(x => x.uid === l.source)?.realtime_data_updated_at || NaN)));
-    // „lädt“ seit über 12 Stunden heißt: Der Betreiber hat länger nichts gemeldet
-    const alt = !(jetzt - am < 36e5) || v.some(x => x[0] === 'CHARGING' && jetzt - x[1] > 432e5), uhr = new Date(neu).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const wann = alt ? `Zuletzt gemeldet (${uhr} Uhr)` : 'Gerade';
-    if (aus === v.length) return sag(LADEN.includes(s.net) ? 'Gerade abgeschaltet, vermutlich weil der Markt geschlossen hat' : 'Gerade nicht in Betrieb', 'x');
-    const teile = [`${frei} von ${v.length}${v.length !== s[typ][0] ? ' gemeldeten' : ''} frei`]; if (zu) teile.push(`${zu} belegt`); if (defekt) teile.push(`${defekt} gestört`); if (aus) teile.push(`${aus} abgeschaltet`);
-    sag(`${wann}: ${teile.join(', ')}`, alt ? 'x' : frei ? 'g' : 'r');
+    for (const t of arten) {
+      if (s.aus[t]) continue;
+      const v = [...p[t].values()], n = k => v.filter(x => k.includes(x[0])).length, frei = n(['AVAILABLE']), zu = n(['CHARGING', 'BLOCKED', 'RESERVED']), defekt = n(['OUTOFORDER']), aus = n(['INOPERATIVE']), neu = Math.max(...v.map(x => x[1]));
+      if (!(frei + zu + defekt + aus) || jetzt - neu > 14 * 864e5) continue; // zwei Wochen ohne Änderung: keine brauchbare Live-Meldung
+      // „lädt“ seit über 12 Stunden heißt: Der Betreiber hat länger nichts gemeldet
+      const alt = !(jetzt - am < 36e5) || v.some(x => x[0] === 'CHARGING' && jetzt - x[1] > 432e5), uhr = new Date(neu).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const ende = alt ? ` (zuletzt gemeldet ${uhr} Uhr)` : '';
+      if (aus === v.length) { zeile[t] = [(LADEN.includes(s.net) ? 'gerade abgeschaltet, vermutlich hat der Markt zu' : 'gerade nicht in Betrieb') + ende, 'x']; continue }
+      const teile = [`${frei} von ${v.length}${v.length !== s[t][0] ? ' gemeldeten' : ''} frei`]; if (zu) teile.push(`${zu} belegt`); if (defekt) teile.push(`${defekt} gestört`); if (aus) teile.push(`${aus} abgeschaltet`);
+      zeile[t] = [teile.join(', ') + ende, alt ? 'x' : frei ? 'g' : 'r'];
+    }
+    zeigen();
   } catch (e) {} // ohne Live-Daten bleibt die Zeile einfach weg
 }
 // Aktionen: geprüfte mit Zeitraum, gemeldete Preissenkungen und Schlagzeilen, die das Programm selbst findet
@@ -156,7 +165,7 @@ function detail(id, tw) {
   $('dlg').innerHTML = `<div class="dh"><div><h2 id="dt">${esc(s.op)}</h2><div>${esc(s.street)}, ${esc(s.zip)} ${esc(s.city)}</div>${s.spot ? `<div class="s">${esc(s.spot)}</div>` : ''}</div><button id="zu">Schließen</button></div><div class="db">
   <p class="n">${s.ac ? `${s.ac[0]} × AC bis ${z(s.ac[1], 0)} kW` : ''}${s.ac && s.dc ? ' · ' : ''}${s.dc ? `${s.dc[0]} × DC bis ${z(s.dc[1], 0)} kW` : ''}${s.open ? ' · ' + (s.open === '24/7' ? 'rund um die Uhr' : esc(s.open)) : ''}</p>
   <div class="go"><a href="https://maps.apple.com/?daddr=${s.lat},${s.lon}&amp;dirflg=d" target="_blank" rel="noopener">Route starten</a><button class="btn" id="fv" aria-pressed="${f}">${f ? 'Aus Favoriten entfernen' : 'Merken'}</button>${S.tab === 'karte' ? '' : '<button class="btn" id="zk">Auf der Karte zeigen</button>'}</div>
-  ${beiSaeule(s).map(a => `<div class="akt">${aktBox(a)}</div>`).join('')}${i?.vor && !beiSaeule(s, typ).length ? `<div class="akt"><h3>Preis gesunken</h3><p class="s">${typ.toUpperCase()} ohne Karte vorher ${z(i.vor[0])} €/kWh, günstiger seit ${D.tag(i.vor[1])}.</p></div>` : ''}<p id="frei" class="n" hidden></p><h3>${S.zeit ? ziel() : `${S.von} auf ${S.bis} %`} mit ${typ.toUpperCase()}</h3><p class="n s" style="margin:4px 0 12px">${z(L.brutto, 1)} kWh ab Säule, ${z(L.netto, 1)} kWh im Akku${S.zeit ? ` (${Math.round(L.bis)} %)` : `, ${zeit(L.min)}`} mit ${z(L.kw, 0)} kW${weg ? `<br>Dazu etwa ${eur(weg.eur)} für ${z(weg.km, 0)} km Hin- und Rückfahrt` : ''}</p>
+  ${beiSaeule(s).map(a => `<div class="akt">${aktBox(a)}</div>`).join('')}${i?.vor && !beiSaeule(s, typ).length ? `<div class="akt"><h3>Preis gesunken</h3><p class="s">${typ.toUpperCase()} ohne Karte vorher ${z(i.vor[0])} €/kWh, günstiger seit ${D.tag(i.vor[1])}.</p></div>` : ''}<div id="frei" role="status" hidden></div><h3>${S.zeit ? ziel() : `${S.von} auf ${S.bis} %`} mit ${typ.toUpperCase()}</h3><p class="n s" style="margin:4px 0 12px">${z(L.brutto, 1)} kWh ab Säule, ${z(L.netto, 1)} kWh im Akku${S.zeit ? ` (${Math.round(L.bis)} %)` : `, ${zeit(L.min)}`} mit ${z(L.kw, 0)} kW${weg ? `<br>Dazu etwa ${eur(weg.eur)} für ${z(weg.km, 0)} km Hin- und Rückfahrt` : ''}</p>
   ${mein.map(zeile).join('') || '<p class="dim">Kein Preis ohne Karte bekannt.</p>'}${s.hinweis ? `<p class="s" style="margin-top:8px">${esc(s.hinweis)}</p>` : ''}${!i && !e && s.zahl ? `<p class="s" style="margin-top:8px">Laut Register: ${s.zahl.map(esc).join(', ')}${s.kunden ? ', nur für Kunden' : ''}.</p>` : ''}${!i && !e && s.op === 'Privater Anbieter' ? '<p class="s" style="margin-top:8px">Privater Stellplatz. Frag vorher, ob du dort laden darfst.</p>' : ''}
   <div class="stand"><span class="dim s">${e ? `Von dir eingetragen${e.am ? ' am ' + D.tag(e.am) : ''}.` : i ? `Preis ohne Karte: ${esc(i.quelle)}, Stand ${D.tag(i.am)}.` : ''}</span><button class="btn" id="falsch" aria-expanded="false">${i || e ? 'Preis stimmt nicht?' : 'Preis eintragen'}</button></div>
   <form id="ef" hidden><label class="s" for="ep">Was zeigt die Säule ohne Karte? ${typ.toUpperCase()} in €/kWh</label><div><input class="in" id="ep" inputmode="decimal" placeholder="z. B. 0,49" value="${e ? z(e.p || e) : ''}"><button class="btn">Speichern</button>${e ? '<button type="button" class="btn" id="weg">Zurücksetzen</button>' : ''}</div><p class="s" id="em" role="status"></p></form>${rest.length ? `<h3 style="margin:20px 0 2px">Mit kostenlosen Karten und Apps</h3><p class="dim s" style="margin-bottom:8px">Preise laut Tarif. Ob die Karte an dieser Säule geht, zeigt die App des Anbieters.</p>${s.net === 'small' ? '<p class="warn s" style="margin-bottom:8px">Bei kleinen Betreibern ist nicht bestätigt, dass diese Karten funktionieren.</p>' : ''}${gratis.map(zeile).join('') || '<p class="dim">Keine passende bekannt.</p>'}${kostet.length ? `<h3 style="margin:22px 0 6px">Mit kostenpflichtigen Karten</h3>${kostet.map(zeile).join('')}` : ''}` : ''}${s.net === 'tesla' ? '<p class="s" style="margin-top:10px">Hier zahlst du über die Tesla-App. Fremde Karten gehen nicht.</p>' : ''}
