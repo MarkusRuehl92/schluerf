@@ -23,7 +23,7 @@ const hat = id => id === 'eigen' || S.meine.includes(id);
 const kwText = k => z(k, 1).replace(',0', '') + ' kW';
 // Einphasige Autos nutzen nur eine von drei Phasen: 22 kW ergeben 7,4 kW (32 A), 11 kW ergeben 3,7 kW (16 A)
 const anSaeule = kw => Autos.anSaeule(kw, D.car.phasen);
-const lad = (s, typ) => Rechner.ladung(D.car, { von: S.von, bis: S.bis, dauer: S.zeit ? S.dauer : 0, verlust: typ === 'ac' ? S.vAC : S.vDC, saeule: typ === 'ac' ? anSaeule(s ? s[typ][1] : 11) : s ? s[typ][1] : 100, auto: typ === 'ac' ? S.kw : D.car.dcKw });
+const lad = (s, typ) => Rechner.ladung(D.car, { von: S.von, bis: S.bis, dauer: S.zeit ? S.dauer : 0, verlust: typ === 'ac' ? S.vAC : S.vDC, saeule: typ === 'ac' ? anSaeule(s ? s[typ][1] : 22) : s ? s[typ][1] : 100, auto: typ === 'ac' ? S.kw : D.car.dcKw });
 // Kostenlose Tarife zuerst; eigene Karten zählen wie kostenlose, weil sie schon da sind
 const rang = w => hat(w.id) ? 0 : w.stufe, vor = (a, b) => rang(a) - rang(b) || a.summe - b.summe;
 // Ampel nach Preis je kWh einschließlich Blockier- und Grundgebühr
@@ -70,6 +70,8 @@ function kopf() {
   $('new').style.cssText = `left:calc(5px + (100% - 10px) * ${S.von / 100});width:calc((100% - 10px) * ${(L.bis - S.von) / 100})`;
   $('kwh').firstElementChild.textContent = '+ ' + z(L.netto, 1) + ' kWh' + (S.zeit ? ` = ${Math.round(L.bis)} %` : '');
   $('sum').innerHTML = `<div><b>${z(L.brutto, 1)} kWh</b>bezahlst du (AC)</div><div><b>${z(L.verlust, 1)} kWh</b>gehen verloren</div><div><b>${Math.round(L.netto / S.use * 100)} km</b>${D.car.hybrid ? 'elektrisch mehr' : 'mehr Reichweite'}</div>`;
+  // Nach Zeit zählt die Leistung: dazusagen, womit gerechnet wird, und was an schwächeren Säulen herauskommt
+  if (S.zeit) { const k = anSaeule(11), M = lad({ ac: [1, 11] }, 'ac'); $('sum').innerHTML += `<div class="ganz">Mit ${kwText(L.kw)}${k < S.kw - .05 ? ` an einer Säule mit 22 kW. An 11 kW lädt er mit ${kwText(M.kw)}: + ${z(M.netto, 1)} kWh` : ''}</div>` }
 }
 const reihe = (a, b) => (a.b ? 0 : 1) - (b.b ? 0 : 1) || (a.b ? rang(a.b) - rang(b.b) || (a.b.summe + (a.f?.eur || 0)) / a.L.brutto - (b.b.summe + (b.f?.eur || 0)) / b.L.brutto : 0) || a.km - b.km;
 const blick = (s, o) => { const km = Rechner.km(o[0], o[1], s.lat, s.lon), r = best(s, S.typ); return { s, km, f: fahrt(km, r.b), ...r } };
