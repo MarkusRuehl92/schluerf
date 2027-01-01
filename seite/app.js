@@ -239,8 +239,8 @@ function karte() {
   if (!M) kartenbau(); else { M.invalidateSize(); rahmen() }
   $('legA').innerHTML = [['g', 'bis ' + z(GRENZE[S.typ][0])], ['m', 'bis ' + z(GRENZE[S.typ][1])], ['r', 'teurer'], ['x', 'offen']].map(([k, t]) => `<i class="a ${k}"></i>${t}`).join('');
   $('legD').textContent = D.alterTage > 14 ? `Achtung: Preise sind ${D.alterTage} Tage alt` : ''; $('legD').hidden = D.alterTage <= 14; $('legD').className = 'n warn';
+  tipp(); $('map').style.setProperty('--leg', $('leg').offsetHeight + 12 + 'px'); // Kartenhinweis bleibt über der Legende
   $('typK').value = S.typ; $('nurMK').setAttribute('aria-pressed', S.nurM); ohnePreis('alleK');
-  tipp();
   const neu = JSON.stringify([S.car, S.alle, S.favs, S.zeit, S.dauer, S.von, S.bis, S.typ, S.nurM, S.meine, S.preis, S.eig, S.vAC, S.vDC, S.kw, S.nM]);
   if (neu !== stand) { stand = neu; pins(); kaertchen() }
 }
