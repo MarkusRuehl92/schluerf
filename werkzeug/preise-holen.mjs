@@ -83,16 +83,16 @@ export function gemeldet(P, neu, heute, dazu = []) {
   return `${jetzt} Säulen mit Preis`;
 }
 
-// Täglicher Durchschnittspreis für Super E10 in Bayern, nur für den Vergleich bei Hybriden
-export const SPRIT = 'https://derspritfuchs.de/open-data/daily-price-summary.csv';
-export function sprit(P, csv, heute) {
-  const [kopf, ...z] = csv.split(/\r?\n/).filter(x => x.trim() && !x.startsWith('#')).map(x => x.split(',').map(f => f.replace(/"/g, '').trim())), i = n => (kopf || []).indexOf(n);
-  if ([i('day'), i('scope'), i('e10_avg')].includes(-1)) throw new Error('Datei sieht anders aus');
-  const r = z.filter(x => x[i('scope')] === 'Bayern' && /^\d{4}-\d\d-\d\d$/.test(x[i('day')]) && x[i('day')] <= heute).sort((a, b) => a[i('day')] < b[i('day')] ? 1 : -1)[0], e10 = Math.round(r?.[i('e10_avg')] * 1000) / 1000, am = r?.[i('day')], alt = P.sprit;
-  if (!(e10 >= 1 && e10 <= 3.5)) throw new Error('kein brauchbarer Preis');
-  if (alt && am <= alt.am) return `E10 unverändert ${alt.e10} vom ${alt.am}, Datei reicht bis ${am} (${e10})`;
+// Durchschnittspreis für Super E10 in Amberg, einmal am Tag, nur für den Vergleich bei Hybriden
+export const SPRIT = 'https://www.benzinpreis-aktuell.de/e10preise-amberg-heute';
+export function sprit(P, text, heute) {
+  const m = text.match(/E10\b[^€]{0,80}?(?:⌀|Ø|&#8960;|durchschnittlich)\s*(\d)[,.](\d{2,3})\s*(?:Euro|€)[\s\S]{0,200}?Stand:?\s*(\d\d)\.(\d\d)\.(\d{4})/i);
+  if (!m) throw new Error('Preis nicht gefunden');
+  const e10 = +`${m[1]}.${m[2]}`, am = `${m[5]}-${m[4]}-${m[3]}`, alt = P.sprit;
+  if (!(e10 >= 1 && e10 <= 3.5) || am > heute) throw new Error('kein brauchbarer Preis');
+  if (alt && am < alt.am) return `E10 unverändert ${alt.e10} vom ${alt.am}`;
   if (alt && Math.abs(e10 / alt.e10 - 1) > .3) throw new Error(`Sprung von ${alt.e10} auf ${e10}`);
-  P.sprit = { e10, am, quelle: 'SpritFuchs, Bayern' }; return `E10 ${e10} vom ${am}`;
+  P.sprit = { e10, am, quelle: 'benzinpreis-aktuell.de, Amberg' }; return `E10 ${e10} vom ${am}`;
 }
 
 export function schreiben(P) {
@@ -147,7 +147,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const a = P.abruf['Betreiber-Meldungen']; P.abruf['Betreiber-Meldungen'] = { ok: false, am: a?.am ?? null }; hinweise(P, heute);
     zeilen.push(`✗ Betreiber-Meldungen: ${e.message} (alte Preise bleiben)`);
   }
-  try { zeilen.push('· Spritpreis: ' + sprit(P, await holen(SPRIT), heute)) } catch (e) { zeilen.push(`✗ Spritpreis: ${e.message} (alter Wert bleibt)`) }
+  try { zeilen.push('· Spritpreis: ' + sprit(P, alsText(await holen(SPRIT)), heute)) } catch (e) { zeilen.push(`✗ Spritpreis: ${e.message} (alter Wert bleibt)`) }
   zeilen.push(...await pruefen(P, holen, heute, h => alsText(h) + ' ' + alsRohtext(h)), ...await suchen(P, holen, heute)); hinweise(P, heute); // täglich, weil Feeds nur die letzten Meldungen zeigen
   const neu = schreiben(P); JSON.parse(neu);
   fs.writeFileSync(DATEI, neu);

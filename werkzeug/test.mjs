@@ -112,12 +112,12 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   const window = { DATEN: { stations: [st('a'), st('b')] }, PREISE: { einzeln: {}, betreiber: {}, karten: [], gemeldet: { a: g(7), b: g(11) } } };
   new Function('window', fs.readFileSync(new URL('../seite/verbinden.js', import.meta.url), 'utf8'))(window); assert.deepEqual(window.DATEN.stations.map(s => s.ac[1]), [22, 11]);
 }
-// Spritpreis: neuester Tag für Bayern, ältere Datei ändert nichts, Unsinn wird abgelehnt
+// Spritpreis: aktueller Wert wird übernommen, älterer Stand ändert nichts, Unsinn wird abgelehnt
 {
-  const k = '# Lizenz\nday,scope,e5_avg,e10_avg\n', P = { ...lade(), sprit: { e10: 2.03, am: '2027-01-01' } };
-  sprit(P, k + '2026-12-30,Bayern,1.9,1.86\n', '2027-01-02'); assert.equal(P.sprit.e10, 2.03);
-  sprit(P, k + '2027-01-03,DE,2,1.99\n2027-01-02,Bayern,2.1,2.041\n2027-01-03,Bayern,2.1,2.0514\n', '2027-01-04'); assert.deepEqual([P.sprit.e10, P.sprit.am], [2.051, '2027-01-03']);
-  assert.throws(() => sprit(P, k + '2027-01-04,Bayern,9,0.2\n', '2027-01-04')); assert.throws(() => sprit(P, '<html>Prüfung</html>', '2027-01-04')); assert.throws(() => sprit(P, k + '2027-01-04,Bayern,3,3.2\n', '2027-01-04'));
-  assert.equal(JSON.parse(schreiben(P)).sprit.e10, 2.051);
+  const s = (e, d) => `E10 Preise Amberg Ein Liter E10 kostet aktuell ⌀ ${e} Euro - basierend auf den Preisen an 12 Tankstellen in Amberg. (Stand: ${d}, 14:20 Uhr)`, P = { ...lade(), sprit: { e10: 2.03, am: '2027-01-01' } };
+  sprit(P, s('1,86', '30.12.2026'), '2027-01-02'); assert.equal(P.sprit.e10, 2.03);
+  sprit(P, s('2,05', '03.01.2027'), '2027-01-04'); assert.deepEqual([P.sprit.e10, P.sprit.am], [2.05, '2027-01-03']);
+  for (const x of [s('0,20', '04.01.2027'), s('3,20', '04.01.2027'), 'Bitte bestätigen']) assert.throws(() => sprit(P, x, '2027-01-04'));
+  assert.equal(JSON.parse(schreiben(P)).sprit.e10, 2.05);
 }
 console.log('Alle Prüfungen bestanden');
