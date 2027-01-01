@@ -106,4 +106,10 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   assert.deepEqual([kw('grandland', 7.4, 22), kw('grandland', 7.4, 11), kw('grandland', 3.7, 22), kw('kuga', 3.7, 22), kw('ev2', 11, 22), kw('ev2', 22, 22), kw('ev2', 22, 11)], [7.4, 3.7, 3.7, 3.7, 11, 22, 11]);
   assert.equal(+A.anSaeule(11, 2).toFixed(1), 7.4); assert(A.fehler({ ...L[1], akku_netto: 99 }).length); assert(A.fehler({ ...L[1], quellen: [] }).length); assert(!A.bauen([{ ...L[1], ac: [] }]).kuga);
 }
+// Leistung je Phase gemeldet (7 statt 22 kW) wird erkannt, echte Abweichungen bleiben
+{
+  const st = id => ({ id, op: 'X', net: 'small', lat: 49, lon: 12, ac: [8, 22] }), g = kw => ({ ac: [.6, .6], am: '2027-01-01', sicher: 1, orte: [], punkte: { ac: [8, kw] } });
+  const window = { DATEN: { stations: [st('a'), st('b')] }, PREISE: { einzeln: {}, betreiber: {}, karten: [], gemeldet: { a: g(7), b: g(11) } } };
+  new Function('window', fs.readFileSync(new URL('../seite/verbinden.js', import.meta.url), 'utf8'))(window); assert.deepEqual(window.DATEN.stations.map(s => s.ac[1]), [22, 11]);
+}
 console.log('Alle Prüfungen bestanden');

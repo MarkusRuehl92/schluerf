@@ -6,10 +6,12 @@
   const tage = am => am ? Math.max(0, Math.round((new Date().setHours(12, 0, 0, 0) - new Date(am + 'T12:00')) / 864e5)) : null;
   D.alt = am => { const t = tage(am); return t == null || t > 45 };
   D.tag = am => am ? am.split('-').reverse().join('.') : 'unbekannt';
+  // Manche Betreiber melden die Leistung einer Phase: 7 statt 22 kW. Ist es genau ein Drittel des Registers, gilt das Register.
+  const jePhase = (kw, reg) => kw && reg && Math.abs(kw * 3 - reg) <= reg * .1 ? reg : kw;
   for (const s of D.stations) {
     const g = G[s.id], p = P.einzeln[s.id] || P.betreiber[s.op] || {}; s.info = {}; if (s.ac && s.ac[1] > 43) s.ac = [s.ac[0], 22]; /* Register nennt dort die Leistung der ganzen Säule */ s.live = g?.orte || []; s.aus = g?.sicher && g.aus || {};
     // Was der Betreiber selbst an Anschlüssen meldet, geht vor dem Register
-    if (g?.sicher) for (const t of ['ac', 'dc']) if (g.punkte?.[t]) s[t] = [g.punkte[t][0], t === 'ac' ? Math.min(22, g.punkte[t][1] || 22) : g.punkte[t][1] || s[t]?.[1] || 50];
+    if (g?.sicher) for (const t of ['ac', 'dc']) if (g.punkte?.[t]) s[t] = [g.punkte[t][0], t === 'ac' ? Math.min(22, jePhase(g.punkte[t][1], s[t]?.[1]) || 22) : g.punkte[t][1] || s[t]?.[1] || 50];
     const frisch = P.betreiber[s.op]?.quelle?.startsWith('Anbieterseite') && tage(P.betreiber[s.op].am) <= 8 && !P.einzeln[s.id]; // eigene Preisseite des Anbieters, gerade gelesen s.hinweis = P.einzeln[s.id]?.hinweis || '';
     for (const [typ, feld] of [['ac', 'pa'], ['dc', 'pd']]) {
       s[feld] = null; if (!s[typ]) continue; // unsichere Preise zählen nicht
