@@ -55,3 +55,19 @@ export function senkungen(alt, neu, heute) {
     if (Object.keys(vor).length) n.vor = vor; else delete n.vor;
   }
 }
+
+// Prüft täglich jede Aktion auf der Seite des Anbieters: Alle Angaben in „muss“ (Enddatum, Ort, Preis) müssen dort noch stehen.
+// ok = Tag der letzten Bestätigung. Steht etwas nicht mehr da, endet die Aktion sofort. Ist die Seite nicht lesbar, zeigt die App sie höchstens 3 Tage weiter.
+export async function pruefen(P, holen, heute, alsText) {
+  const zeilen = [], klein = s => s.toLowerCase().replace(/\s+/g, ' ');
+  for (const a of P.aktionen || []) {
+    if (a.still || a.bis < heute) continue;
+    if (!a.pruef) { delete a.ok; zeilen.push(`✗ Aktion ${a.id}: keine Anbieterseite zum Prüfen, wird nicht gezeigt`); continue }
+    try {
+      const t = klein(alsText(await holen(a.pruef.url))), fehlt = a.pruef.muss.filter(m => !t.includes(klein(m)));
+      if (fehlt.length) { delete a.ok; zeilen.push(`✗ Aktion ${a.id}: nicht mehr bestätigt (${fehlt.join(', ')} fehlt), wird nicht gezeigt`) }
+      else { a.ok = heute; zeilen.push(`✓ Aktion ${a.id}: vom Anbieter bestätigt`) }
+    } catch (e) { zeilen.push(`✗ Aktion ${a.id}: Seite nicht lesbar (${e.message}), zuletzt bestätigt ${a.ok || 'nie'}`) }
+  }
+  return zeilen;
+}

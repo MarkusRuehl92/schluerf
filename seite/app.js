@@ -35,7 +35,8 @@ const fahrt = (km, b) => { if (!da() || !b) return null; const w = km * 2.6; ret
 const ziel = () => S.zeit ? `${zeit(S.dauer)} Laden` : `${S.von} auf ${S.bis} %`;
 // Ohne belegten Preis bleibt eine Säule ausgeblendet, bis man selbst einen einträgt oder „Auch ohne Preis“ wählt
 const mitPreis = (s, typ) => Rechner.wege(s, typ, lad(s, typ), karten(), { proMonat: S.nM, preis: S.preis }).some(w => !w.unsicher && (w.id === 'adhoc' || hat(w.id) || !w.bedingung));
-const zeigen = s => s[S.typ] && (S.alle || S.favs.includes(s.id) || mitPreis(s, S.typ));
+const nutzbar = s => !s.aus[S.typ] && mitPreis(s, S.typ); // belegter Preis und nicht seit Tagen außer Betrieb
+const zeigen = s => s[S.typ] && (S.alle || S.favs.includes(s.id) || nutzbar(s));
 function best(s, typ) {
   const L = lad(s, typ), all = Rechner.wege(s, typ, L, karten(), { proMonat: S.nM, preis: S.preis });
   const ok = all.filter(w => !w.unsicher && (w.id === 'adhoc' || hat(w.id) || (!S.nurM && !w.bedingung)));
@@ -73,13 +74,13 @@ function treffer() {
     .map(s => blick(s, o)).sort((a, b) => S.sort === 'weg' ? a.km - b.km : reihe(a, b));
 }
 const stand0 = w => w.card ? w.card.eigen ? null : w.card.am : w.am, veraltet = w => !w.own && !w.card?.eigen && D.alt(stand0(w));
-const ohnePreis = i => { const n = D.stations.filter(s => s[S.typ] && !S.favs.includes(s.id) && !mitPreis(s, S.typ)).length; $(i).hidden = !n; $(i).textContent = i === 'alleK' ? `+ ${n} offen` : `Auch ohne Preis (${n})`; $(i).setAttribute('aria-label', `Auch ${n} Säulen ohne Preis zeigen`); $(i).setAttribute('aria-pressed', S.alle) };
+const ohnePreis = i => { const n = D.stations.filter(s => s[S.typ] && !S.favs.includes(s.id) && !nutzbar(s)).length; $(i).hidden = !n; $(i).textContent = i === 'alleK' ? `+ ${n} offen` : `Auch ohne Preis (${n})`; $(i).setAttribute('aria-label', `Auch ${n} Säulen ohne Preis oder außer Betrieb zeigen`); $(i).setAttribute('aria-pressed', S.alle) };
 function liste() {
   $('reg').innerHTML = [['', 'Alle'], ['Amberg', 'Amberg'], ['Hirschau', 'Hirschau'], ['Weiden', 'Weiden, Rothenstadt']].map(([k, t]) => `<button data-r="${k}" aria-pressed="${S.reg === k}">${t}</button>`).join('');
   $('nurM').setAttribute('aria-pressed', S.nurM); $('fav').setAttribute('aria-pressed', S.fav); ohnePreis('alle'); $('umweg').hidden = S.ort !== HIER || !orte[HIER]; $('umweg').setAttribute('aria-pressed', S.umweg);
   const T = treffer(), P = T.filter(t => t.b).length;
   $('cnt').textContent = T.length ? `${T.length} ${T.length === 1 ? 'Standort' : 'Standorte'}${P < T.length ? `, ${P} mit Preis` : ''}. Kosten für ${ziel()}.${da() ? ' Sortiert mit Hin- und Rückfahrt.' : ''}` : S.fav ? 'Noch keine Favoriten. Öffne eine Säule und merke sie dir.' : S.alle ? 'Nichts gefunden. Ändere Suche oder Filter.' : 'Nichts gefunden. Ändere die Suche oder wähle „Auch ohne Preis“.';
-  $('list').innerHTML = T.slice(0, limit).map(({ s, km, b, L, f }) => `<li><button data-s="${esc(s.id)}"><span><strong>${esc(s.op)}</strong><br><span class="s">${esc(s.street)}, ${esc(s.city)}</span><br><span class="dim s n">${s[S.typ][0]} × ${z(s[S.typ][1], 0)} kW · ${z(km, 1)} km · ${S.zeit ? `+ ${z(L.netto, 1)} kWh, ${Math.round(L.bis)} %` : zeit(L.min)}</span>${f ? `<br><span class="dim s n">+ ${eur(f.eur)} Fahrt, ${z(f.km, 0)} km hin und zurück</span>` : ''}${jetztAkt(s).slice(0, 1).map(x => `<br><span class="s n blauT">Aktion heute: ${esc(aktText(x))}</span>`).join('')}</span>
+  $('list').innerHTML = T.slice(0, limit).map(({ s, km, b, L, f }) => `<li><button data-s="${esc(s.id)}"><span><strong>${esc(s.op)}</strong><br><span class="s">${esc(s.street)}, ${esc(s.city)}</span><br><span class="dim s n">${s[S.typ][0]} × ${z(s[S.typ][1], 0)} kW · ${z(km, 1)} km · ${S.zeit ? `+ ${z(L.netto, 1)} kWh, ${Math.round(L.bis)} %` : zeit(L.min)}</span>${f ? `<br><span class="dim s n">+ ${eur(f.eur)} Fahrt, ${z(f.km, 0)} km hin und zurück</span>` : ''}${s.aus[S.typ] ? `<br><span class="s"><b>Außer Betrieb seit ${D.tag(s.aus[S.typ])}</b></span>` : ''}${jetztAkt(s).slice(0, 1).map(x => `<br><span class="s n blauT">Aktion heute: ${esc(aktText(x))}</span>`).join('')}</span>
   <span class="pr n">${b ? `<b class="a ${ampel(b, L, S.typ)}">${b.p[0] !== b.p[1] ? 'bis ' : ''}${eur(b.summe)}</b><span class="s">${AMPEL[ampel(b, L, S.typ)]} · ${pr(b.p)}</span><br><span class="s tag">${esc(b.name)}</span>${b.own ? '<br><span class="dim s">von dir</span>' : b.sure ? '' : '<br><span class="s warn">Preis unsicher</span>'}${veraltet(b) ? `<br><span class="s warn">Stand ${D.tag(stand0(b))}</span>` : ''}` : '<span class="dim s">Preis nicht bekannt</span>'}</span></button></li>`).join('');
   $('mehr').hidden = T.length <= limit;
 }
@@ -100,22 +101,33 @@ function auto() {
 // Ob gerade etwas frei ist, fragt die App beim Öffnen einer Säule live bei MobiData BW ab
 const API = 'https://api.mobidata-bw.de/ocpdb/api/public'; let quellen = null;
 const hole = u => fetch(API + u, { signal: AbortSignal.timeout(9000) }).then(r => { if (!r.ok) throw 0; return r.json() });
+const LADEN = ['lidl', 'kaufland', 'aldi'];
 async function belegung(s, typ) {
+  const sag = (t, f) => { if (offen === s.id && $('frei')) { $('frei').hidden = false; $('frei').className = 'n frei a ' + f; $('frei').textContent = t } };
+  if (s.aus[typ]) return sag(`Laut Betreiber seit ${D.tag(s.aus[typ])} nicht in Betrieb`, 'r');
   if (!window.EIGENE_SEITE || !s.live.length) return;
   try {
     quellen ??= hole('/v1/sources').catch(() => { quellen = null; return { items: [] } });
-    const [q, ...o] = await Promise.all([quellen, ...s.live.slice(0, 4).map(i => hole('/ocpi/2.2/locations/' + encodeURIComponent(i)))]);
-    const p = new Map(); for (const l of o) for (const e of l.evses || []) if (e.connectors.some(c => /^AC/.test(c.power_type) === (typ === 'ac'))) p.set(e.evse_id || e.uid, e.status);
-    const v = [...p.values()], n = k => v.filter(x => k.includes(x)).length, frei = n(['AVAILABLE']), zu = n(['CHARGING', 'BLOCKED', 'RESERVED']), kaputt = n(['OUTOFORDER', 'INOPERATIVE']);
-    if (offen !== s.id || !$('frei') || !(frei + zu + kaputt)) return;
-    const am = Math.min(...o.map(l => new Date(q.items.find(x => x.uid === l.source)?.realtime_data_updated_at || NaN))), alt = !(Date.now() - am < 36e5);
-    $('frei').hidden = false; $('frei').className = 'n frei a ' + (alt ? 'x' : frei ? 'g' : 'r');
-    $('frei').textContent = `${alt ? 'Zuletzt gemeldet' : 'Gerade'}: ${frei} von ${v.length} frei${kaputt ? `, ${kaputt} gestört` : ''}${alt && am ? ` (${new Date(am).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr)` : ''}`;
+    const [q, ...o] = await Promise.all([quellen, ...s.live.slice(0, 4).map(i => hole('/ocpi/2.2/locations/' + encodeURIComponent(i)))]), jetzt = Date.now();
+    const p = new Map();
+    for (const l of o) for (const e of l.evses || []) {
+      const c = (e.connectors || []).filter(c => c.standard !== 'CHADEMO'); // passt an keines der Autos
+      if (c.length && e.status !== 'REMOVED' && c.some(c => !/^AC/.test(c.power_type)) === (typ === 'dc')) p.set(e.evse_id || e.uid, [e.status, +new Date(e.last_updated || l.last_updated)]);
+    }
+    const v = [...p.values()], n = k => v.filter(x => k.includes(x[0])).length, frei = n(['AVAILABLE']), zu = n(['CHARGING', 'BLOCKED', 'RESERVED']), defekt = n(['OUTOFORDER']), aus = n(['INOPERATIVE']), neu = Math.max(...v.map(x => x[1]));
+    if (!(frei + zu + defekt + aus) || jetzt - neu > 14 * 864e5) return; // zwei Wochen ohne Änderung: keine brauchbare Live-Meldung
+    const am = Math.min(...o.map(l => new Date(q.items.find(x => x.uid === l.source)?.realtime_data_updated_at || NaN)));
+    // „lädt“ seit über 12 Stunden heißt: Der Betreiber hat länger nichts gemeldet
+    const alt = !(jetzt - am < 36e5) || v.some(x => x[0] === 'CHARGING' && jetzt - x[1] > 432e5), uhr = new Date(neu).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const wann = alt ? `Zuletzt gemeldet (${uhr} Uhr)` : 'Gerade';
+    if (aus === v.length) return sag(LADEN.includes(s.net) ? 'Gerade abgeschaltet, vermutlich weil der Markt geschlossen hat' : 'Gerade nicht in Betrieb', 'x');
+    const teile = [`${frei} von ${v.length}${v.length !== s[typ][0] ? ' gemeldeten' : ''} frei`]; if (zu) teile.push(`${zu} belegt`); if (defekt) teile.push(`${defekt} gestört`); if (aus) teile.push(`${aus} abgeschaltet`);
+    sag(`${wann}: ${teile.join(', ')}`, alt ? 'x' : frei ? 'g' : 'r');
   } catch (e) {} // ohne Live-Daten bleibt die Zeile einfach weg
 }
 // Aktionen: geprüfte mit Zeitraum, gemeldete Preissenkungen und Schlagzeilen, die das Programm selbst findet
 const kurz = d => D.tag(d).slice(0, 6), wann = a => !a.an ? `ab ${kurz(a.von)}` + (a.bis ? ` bis ${D.tag(a.bis)}` : '') : a.bis ? `noch bis ${D.tag(a.bis)}` : '';
-const aktBox = a => `<h3>${esc(a.titel)}</h3><p class="s"><b>${wann(a)}</b>. ${esc(a.text)}${a.url ? ` <a href="${esc(a.url)}" target="_blank" rel="noopener">Quelle</a>` : ''}</p>`;
+const aktBox = a => `<h3>${esc(a.titel)}</h3><p class="s"><b>${wann(a)}</b>. ${esc(a.text)}${a.ok ? ` Beim Anbieter bestätigt am ${D.tag(a.ok)}.` : ''}${a.url ? ` <a href="${esc(a.url)}" target="_blank" rel="noopener">Quelle</a>` : ''}</p>`;
 // Wer nicht mit DC laden kann, sieht auch keine DC-Aktionen
 const meineAkt = () => D.aktionen.filter(a => a.typ === 'ac' || D.car.dcKw);
 const beiSaeule = (s, typ) => meineAkt().filter(a => a.wo.includes(s) && (!typ || a.typ === typ));
@@ -135,14 +147,7 @@ const jetztAkt = s => [...beiSaeule(s).filter(a => a.an).map(a => {
   const k = Object.entries(a.karten || {}).filter(([id]) => hat(id) || !D.cards.find(c => c.id === id)?.need).map(x => x[1]);
   return { typ: a.typ, preis: a.preis ?? (k.length ? Math.min(...k) : null), text: a.kurz || 'Bonus' };
 }), ...gesenkt().filter(g => g[0] === s).map(([, t]) => ({ typ: t, preis: (t === 'ac' ? s.pa : s.pd)[1], text: '' }))].sort((a, b) => (a.preis ?? 9) - (b.preis ?? 9));
-const HEUTE = new Date().toLocaleDateString('sv-SE'), aktText = x => x.preis != null ? `${z(x.preis)} € ${x.typ.toUpperCase()}` : x.text;
-function heuteZeile() {
-  const m = new Map(); for (const s of D.stations) for (const x of jetztAkt(s)) if (x.preis != null) { const k = s.op.replace(' InCharge', '') + x.typ, v = m.get(k); if (!v || x.preis < v[1].preis) m.set(k, [s.op.replace(' InCharge', ''), x]) }
-  const t = [...m.values()].sort((a, b) => a[1].preis - b[1].preis);
-  for (const i of ['heuteK', 'heuteL']) { $(i).hidden = !t.length || S.weg === HEUTE || i === 'heuteK' && S.auf; $(i).firstElementChild.innerHTML = `<b>Aktionen heute:</b> <span class="n">${t.slice(0, 4).map(([o, x]) => esc(o) + ' ' + aktText(x)).join(' · ')}${t.length > 4 ? ' und mehr' : ''}</span>` }
-  for (const i of ['akt', 'aktK']) $(i).classList.toggle('blau', aktZahl() > 0);
-}
-for (const i of ['heuteK', 'heuteL']) { $(i).firstElementChild.onclick = aktionen; $(i).lastElementChild.onclick = () => { S.weg = HEUTE; alles() } }
+const aktText = x => x.preis != null ? `${z(x.preis)} € ${x.typ.toUpperCase()}` : x.text;
 function detail(id, tw) {
   const s = D.stations.find(x => x.id === id); if (!s) return; offen = id;
   const typ = s[tw] ? tw : s[S.typ] ? S.typ : s.ac ? 'ac' : 'dc', { L, all, b } = best(s, typ), g = S.nurM ? all.filter(w => w.id === 'adhoc' || hat(w.id)) : all;
@@ -169,13 +174,13 @@ function detail(id, tw) {
   if ($('weg')) $('weg').onclick = () => { delete S.preis[id + typ]; alles(); detail(id, typ) };
   belegung(s, typ);
 }
-$('dlg').addEventListener('close', () => offen = null);
+$('dlg').addEventListener('close', () => { if (!$('dlg').open) offen = null }); // kommt verzögert, evtl. ist schon die nächste Säule offen
 $('dlg').addEventListener('click', e => e.target === $('dlg') && $('dlg').close());
 
 // Karte: Leaflet mit fest eingebauten Ausschnitten von TopPlusOpen
 let M = null, haufen = null, blau = null, stand = '';
 const ZIEL = { Amberg: [49.4454, 11.8583, 13], Hirschau: [49.5437, 11.9463, 13], Weiden: [49.672, 12.152, 13] };
-function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 160], paddingBottomRight: [16, 60] }) }
+function springe(r) { r ? M.setView(ZIEL[r].slice(0, 2), ZIEL[r][2]) : M.fitBounds(D.stations.map(s => [s.lat, s.lon]), { paddingTopLeft: [16, 130], paddingBottomRight: [16, 60] }) }
 const RAND = () => L.latLngBounds(L.CRS.EPSG3857.unproject(L.point(1280419, 6312674)), L.CRS.EPSG3857.unproject(L.point(1395075, 6428858)));
 const rahmen = () => M.setMinZoom(M.getBoundsZoom(RAND(), true)); // Karte füllt immer das ganze Feld
 function kartenbau() {
@@ -198,10 +203,7 @@ function kartenbau() {
   haufen.on('click', e => detail(e.layer.options.id));
   // Blaue Kärtchen für Aktionen von heute: immer sichtbar, auch wenn gerade die andere Ladeart gewählt ist
   M.createPane('blau').style.zIndex = 640;
-  blau = L.markerClusterGroup({ maxClusterRadius: 74, clusterPane: 'blau', showCoverageOnHover: false, iconCreateFunction: c => {
-    const p = c.getAllChildMarkers().map(m => m.options.preis).filter(x => x != null);
-    return L.divIcon({ className: 'bk', iconSize: [84, 40], iconAnchor: [42, 68], html: `<small>${c.getChildCount()} Aktionen</small>${p.length ? 'ab ' + z(Math.min(...p)) : ''}` });
-  } }).addTo(M);
+  blau = L.featureGroup([]).addTo(M);
   blau.on('click', e => detail(e.layer.options.id, e.layer.options.typ));
   rahmen(); springe(''); nach();
 }
@@ -214,7 +216,7 @@ function pins() {
 }
 function kaertchen() {
   blau.clearLayers();
-  blau.addLayers(D.stations.flatMap(s => { const x = jetztAkt(s)[0]; return x ? [L.marker([s.lat, s.lon], { pane: 'blau', id: s.id, typ: x.typ, preis: x.preis, title: `Aktion heute: ${s.op}, ${s.street}, ${aktText(x)}`, alt: `Aktion heute: ${s.op}, ${aktText(x)}`, icon: L.divIcon({ className: 'bk', iconSize: [84, 40], iconAnchor: [42, 68], html: `<small>${esc(s.op.split(' ')[0])}</small>${esc(aktText(x))}` }) })] : [] }));
+  D.stations.flatMap(s => { const x = jetztAkt(s)[0]; return x ? [L.marker([s.lat, s.lon], { pane: 'blau', id: s.id, typ: x.typ, preis: x.preis, title: `Aktion heute: ${s.op}, ${s.street}, ${aktText(x)}`, alt: `Aktion heute: ${s.op}, ${aktText(x)}`, icon: L.divIcon({ className: 'bk', iconSize: [84, 40], iconAnchor: [42, 68], html: `<small>${esc(s.op.split(' ')[0])}</small>${esc(aktText(x))}` }) })] : [] }).forEach(m => blau.addLayer(m));
 }
 // Vorschlag vom eigenen Standort aus, Fahrt eingerechnet
 function tipp() {
@@ -263,7 +265,7 @@ addEventListener('resize', () => S.tab === 'karte' && karte());
 function alles() {
   document.querySelectorAll('nav button').forEach(b => b.dataset.t === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   for (const t of ['laden', 'karte', 'karten', 'auto']) $('s-' + t).hidden = t !== S.tab;
-  $('akt').textContent = $('aktK').textContent = aktZahl() ? `Aktionen ${aktZahl()}` : 'Aktionen'; document.body.dataset.tab = S.tab; heuteZeile(); kopf(); if (S.tab === 'laden') liste(); if (S.tab === 'karte') karte(); if (S.tab === 'karten') kartenliste(); if (S.tab === 'auto') auto(); save();
+  $('akt').textContent = $('aktK').textContent = aktZahl() ? `Aktionen ${aktZahl()}` : 'Aktionen'; document.body.dataset.tab = S.tab; kopf(); if (S.tab === 'laden') liste(); if (S.tab === 'karte') karte(); if (S.tab === 'karten') kartenliste(); if (S.tab === 'auto') auto(); save();
 }
 document.querySelector('nav').onclick = e => { const t = e.target.dataset.t; if (t) { S.tab = t; alles(); scrollTo(0, 0) } };
 $('reg').onclick = e => { const r = e.target.dataset.r; if (r != null) { S.reg = r; if (r) S.ort = r === 'Weiden' ? 'Weiden i.d.OPf.' : r; $('ort').value = S.ort; limit = 30; alles() } };
@@ -282,7 +284,7 @@ $('kw').onchange = e => { S.kw = +e.target.value; alles() };
 for (const [k, a, b] of [['vAC', 0, 30], ['vDC', 0, 20], ['use', 8, 40], ['nM', 1, 40]]) { $(k).oninput = e => { const n = parseFloat(e.target.value); if (n >= a && n <= b) { S[k] = n; alles() } }; $(k).onblur = () => $(k).value = S[k] }
 for (const [i, k] of [['eigN', 'n'], ['eigA', 'a'], ['eigD', 'd'], ['eigF', 'f']]) $(i).oninput = e => { S.eig[k] = e.target.value; save() };
 $('cards').onchange = e => { const c = e.target.dataset.c; if (c) { S.meine = e.target.checked ? [...S.meine, c] : S.meine.filter(x => x !== c); save() } };
-$('info').innerHTML = [`Standorte: Ladesäulenregister der Bundesnetzagentur, Stand ${D.register}, Lizenz CC BY 4.0, ergänzt um drei Säulen von LadeSofort. Umkreis je 15 km um Amberg, Hirschau, Weiden und Rothenstadt.`, `Preise ohne Karte: zuerst die Pflichtmeldungen der Betreiber, gebündelt von MobiData BW (NVBW, Datenlizenz Deutschland Namensnennung 2.0, darin EnBW AG und Eco-Movement, CC BY 4.0). Abgerufen wird täglich, zusammengefasst je Säule. Sonst LadeSofort, Ladechef und andere, mit Datum bei jeder Säule.${D.hinweis ? ' ' + D.hinweis : ''} Bei Preisspannen rechnet die App mit dem oberen Wert.`, 'Ladekarten: Tarifseiten und Vergleichsportale. Lidl, Kaufland, EWE Go, ADAC, LadeVerbundPlus und Stadtwerke München werden einmal in der Woche automatisch geprüft. Das Datum steht bei jeder Karte.', 'Aktionen: Geprüfte Aktionen gelten nur in ihrem Zeitraum und fallen danach von selbst weg. Sinkt ein gemeldeter Preis um mindestens 4 Cent, zeigt die App das 30 Tage lang. Schlagzeilen von GoingElectric, elektroauto-news und electrive erscheinen nur als Hinweis.', 'Preise, die älter als 45 Tage sind oder kein Datum haben, sind auf der Karte blasser und tragen ihren Stand.', 'Fahrt: Luftlinie zum eigenen Standort mal 1,3, hin und zurück, mit deinem Verbrauch und dem Preis der Säule. Dein Standort bleibt auf dem Gerät.', 'Säulen ohne belegten Preis sind ausgeblendet. Über „Auch ohne Preis“ erscheinen sie, und du kannst dort selbst einen Preis eintragen. Danach bleiben sie sichtbar.', 'Zahlungsarten bei Säulen ohne Preis: Angaben der Betreiber im Ladesäulenregister, nicht geprüft.', 'Frei oder belegt: Beim Öffnen einer Säule fragt die App live bei MobiData BW nach. Nicht alle Betreiber melden das.', 'Straßenkarte: TopPlusOpen, © Bundesamt für Kartographie und Geodäsie 2026, dl-de/by-2-0.', 'Rangfolge: Zuerst zählen das Laden ohne Karte, kostenlose Karten und Apps sowie Karten, die du angehakt hast. Karten mit Kaufpreis oder Grundgebühr folgen erst danach.', 'Ampel bei AC: grün bis 0,45 €, gelb bis 0,55 €, darüber rot. Bei DC: grün bis 0,50 €, gelb bis 0,65 €. Blockiergebühren sind eingerechnet. Die Grenzen hat die App festgelegt, sie sind kein offizieller Maßstab.', 'Ladeverlust: 10 % bei AC und 5 % bei DC sind übliche Annahmen. Bezahlt wird der Strom ab Säule, nicht der im Akku.', 'Blockiergebühren sind für die reine Ladezeit gerechnet. Wer länger stehen bleibt, zahlt mehr. Ausnahmen in der Nacht sind nicht eingerechnet.', 'Deine Karten, Favoriten und eigenen Preise bleiben nur auf diesem Gerät.'].map(t => `<li>${esc(t)}</li>`).join('');
+$('info').innerHTML = [`Standorte: Ladesäulenregister der Bundesnetzagentur, Stand ${D.register}, Lizenz CC BY 4.0, ergänzt um drei Säulen von LadeSofort. Umkreis je 15 km um Amberg, Hirschau, Weiden und Rothenstadt.`, `Preise ohne Karte: zuerst die Pflichtmeldungen der Betreiber, gebündelt von MobiData BW (NVBW, Datenlizenz Deutschland Namensnennung 2.0, darin EnBW AG und Eco-Movement, CC BY 4.0). Abgerufen wird täglich, zusammengefasst je Säule. Sonst LadeSofort, Ladechef und andere, mit Datum bei jeder Säule.${D.hinweis ? ' ' + D.hinweis : ''} Bei Preisspannen rechnet die App mit dem oberen Wert.`, 'Ladekarten: Tarifseiten und Vergleichsportale. Lidl, Kaufland, EWE Go, ADAC, LadeVerbundPlus und Stadtwerke München werden einmal in der Woche automatisch geprüft. Das Datum steht bei jeder Karte.', 'Aktionen: Das Programm prüft jede Aktion täglich auf der Seite des Anbieters. Steht sie dort nicht mehr oder ist sie abgelaufen, verschwindet sie. Sinkt ein gemeldeter Preis um mindestens 4 Cent, zeigt die App das 30 Tage lang. Schlagzeilen von GoingElectric, elektroauto-news und electrive erscheinen nur als Hinweis.', 'Preise, die älter als 45 Tage sind oder kein Datum haben, sind auf der Karte blasser und tragen ihren Stand.', 'Fahrt: Luftlinie zum eigenen Standort mal 1,3, hin und zurück, mit deinem Verbrauch und dem Preis der Säule. Dein Standort bleibt auf dem Gerät.', 'Säulen ohne belegten Preis sind ausgeblendet. Über „Auch ohne Preis“ erscheinen sie, und du kannst dort selbst einen Preis eintragen. Danach bleiben sie sichtbar.', 'Zahlungsarten bei Säulen ohne Preis: Angaben der Betreiber im Ladesäulenregister, nicht geprüft.', 'Frei oder belegt: Beim Öffnen einer Säule fragt die App live bei MobiData BW nach. Nicht alle Betreiber melden das.', 'Straßenkarte: TopPlusOpen, © Bundesamt für Kartographie und Geodäsie 2026, dl-de/by-2-0.', 'Rangfolge: Zuerst zählen das Laden ohne Karte, kostenlose Karten und Apps sowie Karten, die du angehakt hast. Karten mit Kaufpreis oder Grundgebühr folgen erst danach.', 'Ampel bei AC: grün bis 0,45 €, gelb bis 0,55 €, darüber rot. Bei DC: grün bis 0,50 €, gelb bis 0,65 €. Blockiergebühren sind eingerechnet. Die Grenzen hat die App festgelegt, sie sind kein offizieller Maßstab.', 'Ladeverlust: 10 % bei AC und 5 % bei DC sind übliche Annahmen. Bezahlt wird der Strom ab Säule, nicht der im Akku.', 'Blockiergebühren sind für die reine Ladezeit gerechnet. Wer länger stehen bleibt, zahlt mehr. Ausnahmen in der Nacht sind nicht eingerechnet.', 'Deine Karten, Favoriten und eigenen Preise bleiben nur auf diesem Gerät.'].map(t => `<li>${esc(t)}</li>`).join('');
 $('ort').innerHTML = (kannOrt ? `<option>${HIER}</option>` : '') + Object.keys(orte).sort((a, b) => a.localeCompare(b, 'de')).map(o => `<option>${esc(o)}</option>`).join('');
 const start = d => {
   let l = null; try { l = JSON.parse(localStorage.getItem(KEY)) } catch (e) {}

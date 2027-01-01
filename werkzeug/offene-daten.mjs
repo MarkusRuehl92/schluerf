@@ -99,10 +99,11 @@ export function punkte(locs) {
   for (const l of locs) for (const e of l.evses || []) {
     const c = (e.connectors || []).filter(c => c.standard !== 'CHADEMO'); if (!c.length || e.status === 'REMOVED') continue;
     const typ = c.some(c => !/^AC/.test(c.power_type)) ? 'dc' : 'ac', kw = Math.round(Math.max(...c.map(c => c.max_electric_power || 0)) / 1000);
-    r[typ].set(evse(e.evse_id) || e.uid, [kw, e.status]);
+    r[typ].set(evse(e.evse_id) || e.uid, [kw, e.status, e.last_updated || '']);
   }
-  const z = m => m.size ? [m.size, Math.max(...[...m.values()].map(x => x[0]))] : null, st = m => [...m.values()].map(x => x[1]);
-  return { ac: z(r.ac), dc: z(r.dc), status: { ac: st(r.ac), dc: st(r.dc) } };
+  const z = m => m.size ? [m.size, Math.max(...[...m.values()].map(x => x[0]))] : null, // seit wann kein einziger Punkt mehr läuft
+    aus = m => m.size && [...m.values()].every(x => /OUTOFORDER|INOPERATIVE/.test(x[1]) && x[2]) ? [...m.values()].map(x => x[2]).sort().pop() : null;
+  return { ac: z(r.ac), dc: z(r.dc), aus: { ac: aus(r.ac), dc: aus(r.dc) } };
 }
 
 export function auswerten(stationen, meldungen, register, tarife, heute) {
@@ -127,7 +128,7 @@ export function auswerten(stationen, meldungen, register, tarife, heute) {
     const p = punkte(locs), s = perId.get(id), x = t => t ? t.join('×') : '–';
     G[id].punkte = { ac: p.ac, dc: p.dc };
     if (['ac', 'dc'].some(t => (s[t]?.[0] || 0) !== (p[t]?.[0] || 0))) abgleich.push(`${s.op}, ${s.street}, ${s.city} [sicher ${G[id].sicher}, ${locs.length} Meldung(en)]: Register AC ${x(s.ac)} DC ${x(s.dc)} | gemeldet AC ${x(p.ac)} DC ${x(p.dc)}`);
-    abgleich.stand = [...(abgleich.stand || []), `${s.op}/${s.city}: ${[...p.status.ac.map(a => 'ac ' + a), ...p.status.dc.map(a => 'dc ' + a)].join(', ')} (${locs[0].source}, ${locs[0].last_updated})`];
+    for (const t of ['ac', 'dc']) if (p.aus[t] && (new Date(heute) - new Date(p.aus[t])) / 864e5 > 3) (G[id].aus ??= {})[t] = p.aus[t].slice(0, 10);
   }
   for (const g of Object.values(G)) for (const k of ['block', 'start']) if (!Object.keys(g[k]).length) delete g[k];
   return { G, offen, dazu, abgleich };

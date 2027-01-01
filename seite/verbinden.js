@@ -7,10 +7,14 @@
   D.alt = am => { const t = tage(am); return t == null || t > 45 };
   D.tag = am => am ? am.split('-').reverse().join('.') : 'unbekannt';
   for (const s of D.stations) {
-    const g = G[s.id], p = P.einzeln[s.id] || P.betreiber[s.op] || {}; s.info = {}; if (s.ac && s.ac[1] > 43) s.ac = [s.ac[0], 22]; /* Register nennt dort die Leistung der ganzen Säule */ s.live = g?.orte || []; s.hinweis = P.einzeln[s.id]?.hinweis || '';
+    const g = G[s.id], p = P.einzeln[s.id] || P.betreiber[s.op] || {}; s.info = {}; if (s.ac && s.ac[1] > 43) s.ac = [s.ac[0], 22]; /* Register nennt dort die Leistung der ganzen Säule */ s.live = g?.orte || []; s.aus = g?.sicher && g.aus || {};
+    // Was der Betreiber selbst an Anschlüssen meldet, geht vor dem Register
+    if (g?.sicher) for (const t of ['ac', 'dc']) if (g.punkte?.[t]) s[t] = [g.punkte[t][0], t === 'ac' ? Math.min(22, g.punkte[t][1] || 22) : g.punkte[t][1] || s[t]?.[1] || 50];
+    const frisch = P.betreiber[s.op]?.quelle?.startsWith('Anbieterseite') && tage(P.betreiber[s.op].am) <= 8 && !P.einzeln[s.id]; // eigene Preisseite des Anbieters, gerade gelesen s.hinweis = P.einzeln[s.id]?.hinweis || '';
     for (const [typ, feld] of [['ac', 'pa'], ['dc', 'pd']]) {
       s[feld] = null; if (!s[typ]) continue; // unsichere Preise zählen nicht
-      if (g?.[typ] && g.sicher) { s[feld] = g[typ]; s.info[typ] = { quelle: 'vom Betreiber gemeldet', am: g.am, sicher: g.sicher, block: g.block?.[typ] || null, start: g.start?.[typ] || 0, vor: g.vor?.[typ] } }
+      if (frisch && p[typ]) { s[feld] = p[typ]; s.info[typ] = { quelle: p.quelle, am: p.am, sicher: 1, block: g?.block?.[typ] || null, start: g?.start?.[typ] || 0 } }
+      else if (g?.[typ] && g.sicher) { s[feld] = g[typ]; s.info[typ] = { quelle: 'vom Betreiber gemeldet', am: g.am, sicher: g.sicher, block: g.block?.[typ] || null, start: g.start?.[typ] || 0, vor: g.vor?.[typ] } }
       else if (p[typ] && p.sicher) { s[feld] = p[typ]; s.info[typ] = { quelle: p.quelle, am: p.am, sicher: p.sicher, block: p.block?.[typ] || null, start: 0 } }
     }
   }
@@ -18,9 +22,9 @@
   const heute = new Date().toLocaleDateString('sv-SE'), trifft = (a, s) => (a.netz ? s.net === a.netz : s.op === a.op) && s[a.typ];
   D.aktionen = [];
   for (const a of P.aktionen || []) {
-    const an = a.von <= heute && (!a.bis || heute <= a.bis), wo = D.stations.filter(s => trifft(a, s));
-    if (!a.still && wo.length && (!a.bis || heute <= a.bis)) D.aktionen.push({ ...a, an, wo });
-    if (!an && a.danach) for (const s of wo) if (heute > a.bis && s.info[a.typ]?.am <= a.bis) s[a.typ === 'ac' ? 'pa' : 'pd'] = a.danach; // bis zur nächsten Meldung
+    const belegt = a.still || tage(a.ok || '2000-01-01') <= 3, an = belegt && a.von <= heute && (!a.bis || heute <= a.bis), wo = D.stations.filter(s => trifft(a, s));
+    if (!a.still && belegt && wo.length && (!a.bis || heute <= a.bis)) D.aktionen.push({ ...a, an, wo });
+    if (!an && a.danach) for (const s of wo) if (heute > a.bis && s[a.typ === 'ac' ? 'pa' : 'pd']?.[1] === a.preis) { s[a.typ === 'ac' ? 'pa' : 'pd'] = a.danach; s.info[a.typ].quelle = 'regulärer Preis, Aktion beendet' } // Betreiber melden das Ende oft verspätet
     if (!an) continue;
     for (const [id, preis] of Object.entries(a.karten || {})) {
       const c = P.karten.find(c => c.id === id); if (!c || a.still && c.am >= a.von) continue;

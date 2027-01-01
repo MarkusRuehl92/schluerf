@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { offeneDaten } from './offene-daten.mjs';
-import { suchen, senkungen } from './aktionen.mjs';
+import { suchen, senkungen, pruefen } from './aktionen.mjs';
 
 const DATEI = fileURLToPath(new URL('../seite/preise.json', import.meta.url));
 const zahl = s => Math.round(parseFloat(s.replace(',', '.')) * 100) / 100;
@@ -16,8 +16,10 @@ const ab = (t, wort) => { const i = t.search(new RegExp(wort, 'i')); if (i < 0) 
 // ziel: Pfad in preise.json. „karte:id/netz/art“, „karte:id/*/art“ (fremde Säulen) oder „betreiber:Name/art“
 export const QUELLEN = [
   { name: 'Lidl Plus', url: 'https://www.lidl.de/c/e-ladesaeulen/s10007751', notiz: ['lidlplus', 'Kostenlos, mit Lidl Pay. Gilt an Lidl-Säulen und nur zu den Öffnungszeiten.'], lesen: t => {
-    const a = ab(t, 'mit Lidl Plus beträgt');
-    return { 'karte:lidlplus/lidl/ac': lies(a, 'AC:\\s*' + EUR), 'karte:lidlplus/lidl/dc': lies(a, 'DC:\\s*' + EUR) };
+    const a = ab(t, '(Discount-?preis|Kilowattstunde) mit Lidl Plus( beträgt)?:?\\s*AC:'), r = { 'karte:lidlplus/lidl/ac': lies(a, '\\bAC:\\s*' + EUR), 'karte:lidlplus/lidl/dc': lies(a, '\\bDC:\\s*' + EUR) };
+    const b = a.search(/Ad-hoc-Preis/i); // seit Januar 2027 steht dort auch der Preis ohne App
+    if (b > 0) { r['betreiber:Lidl/ac'] = lies(a.slice(b), '\\bAC:\\s*' + EUR); r['betreiber:Lidl/dc'] = lies(a.slice(b), '\\bDC:\\s*' + EUR) }
+    return r;
   } },
   { name: 'Kaufland', url: 'https://filiale.kaufland.de/service/e-ladestationen.html', notiz: ['kauflandapp', 'Kostenlos, mit Kaufland Card und Kaufland Pay. Gilt an Kaufland-Säulen.'], lesen: t => {
     const a = ab(t, 'kostet der Ladevorgang mit der Kaufland-App'), b = ab(t, 'kostet der Ad-hoc-Ladevorgang');
@@ -94,7 +96,7 @@ export async function lauf(P, holen, heute) {
       let w; try { w = q.lesen(alsText(html)) } catch { w = q.lesen(alsRohtext(html)) }
       const log = eintragen(P, w, heute);
       P.abruf[q.name] = { ok: true, am: heute }; gelesen++;
-      for (const pfad of Object.keys(w)) { const [a, r] = pfad.split(':'), n = r.split('/')[0], o = a === 'betreiber' ? P.betreiber[n] : P.karten.find(k => k.id === n); if (o) o.am = heute }
+      for (const pfad of Object.keys(w)) { const [a, r] = pfad.split(':'), n = r.split('/')[0], o = a === 'betreiber' ? P.betreiber[n] : P.karten.find(k => k.id === n); if (!o) continue; o.am = heute; if (a === 'betreiber' && o[r.split('/').pop()]?.[1] === w[pfad]) o.quelle = `Anbieterseite, ${heute.split('-').reverse().join('.')}` }
       if (q.notiz) P.karten.find(k => k.id === q.notiz[0]).note = q.notiz[1];
       zeilen.push(`✓ ${q.name}: ${log.length ? log.join('; ') : 'unverändert'}`);
     } catch (e) {
@@ -127,13 +129,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const box = {}; new Function('window', fs.readFileSync(fileURLToPath(new URL('../seite/daten.js', import.meta.url)), 'utf8'))(box);
     const r = await offeneDaten(box.DATEN.stations, async url => JSON.parse(await holen(url, 180000)), heute);
     zeilen.push(`✓ Betreiber-Meldungen: ${gemeldet(P, r.G, heute, r.dazu)}, ${Object.keys(r.G).length} zugeordnet (Meldungen, Register, Tarife: ${r.zahl.join(', ')})`);
-    zeilen.push(`Anschlusszahlen weichen ab bei ${r.abgleich.length} Säulen:`, ...r.abgleich.map(a => '≠ ' + a), ...(r.abgleich.stand || []).map(a => '· ' + a));
+    zeilen.push(`Anschlusszahlen weichen ab bei ${r.abgleich.length} Säulen:`, ...r.abgleich.map(a => '≠ ' + a));
     zeilen.push('  Neu aufgenommen: ' + (r.dazu.map(s => `${s.op}, ${s.street}, ${s.city}`).join(' | ') || 'keine'));
   } catch (e) {
     const a = P.abruf['Betreiber-Meldungen']; P.abruf['Betreiber-Meldungen'] = { ok: false, am: a?.am ?? null }; hinweise(P, heute);
     zeilen.push(`✗ Betreiber-Meldungen: ${e.message} (alte Preise bleiben)`);
   }
-  zeilen.push(...await suchen(P, holen, heute)); hinweise(P, heute); // täglich, weil Feeds nur die letzten Meldungen zeigen
+  zeilen.push(...await pruefen(P, holen, heute, h => alsText(h) + ' ' + alsRohtext(h)), ...await suchen(P, holen, heute)); hinweise(P, heute); // täglich, weil Feeds nur die letzten Meldungen zeigen
   const neu = schreiben(P); JSON.parse(neu);
   fs.writeFileSync(DATEI, neu);
   console.log(zeilen.join('\n'));

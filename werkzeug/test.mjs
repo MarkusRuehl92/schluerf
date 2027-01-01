@@ -1,5 +1,5 @@
 // Prüft das Auslesen an nachgebauten Seitenausschnitten: node werkzeug/test.mjs
-import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, schreiben, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten } from './offene-daten.mjs'; import { lesen, suchen, senkungen } from './aktionen.mjs';
+import fs from 'node:fs'; import assert from 'node:assert'; import { lauf, gemeldet, schreiben, QUELLEN } from './preise-holen.mjs'; import { tarif, auswerten, punkte } from './offene-daten.mjs'; import { lesen, suchen, senkungen, pruefen } from './aktionen.mjs';
 const S = {
   'Lidl Plus': '<p>Der Discount-Preis je Kilowattstunde mit Lidl Plus betr&auml;gt:</p><p><b>AC:</b> 0,29€ je kWh</p><p>DC: 0,44&nbsp;€ je kWh</p><p>HPC: 0,47€ je kWh</p>',
   'Kaufland': '<p>für 27 Cent/kWh (AC)</p><h3>Wie viel kostet der Ladevorgang mit der Kaufland-App?</h3><li>AC: 0,29 Euro je kWh</li><li>DC: 0,44 Euro je kWh</li><li>HPC: 0,47 Euro</li><h3>Wie viel kostet der Ad-hoc-Ladevorgang?</h3><li>AC: 0,48 Euro je kWh</li><li>DC: 0,55 Euro je kWh</li>',
@@ -65,7 +65,7 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   const code = ['verbinden', 'rechner'].map(n => fs.readFileSync(new URL(`../seite/${n}.js`, import.meta.url), 'utf8').replace(/^if \(typeof module.*$/m, ''));
   const am = (tag, cam = '2026-12-31') => {
     const st = (id, op, net) => ({ id, op, net, lat: 49, lon: 12, ac: [1, 22], dc: [1, 150] }), window = { DATEN: { stations: [st('l', 'Lidl', 'lidl'), st('v', 'Vatt', 'small')] }, PREISE: { einzeln: {}, betreiber: {}, gemeldet: { v: { dc: [.39, .39], am: '2026-12-31', sicher: 1, orte: [] } }, karten: [{ id: 'k', name: 'K', fee: 0, once: 0, am: cam, block: null, nets: { lidl: { ac: [.29, .29], dc: [.44, .44] } }, roam: null }],
-      aktionen: [{ id: '1', titel: 't', netz: 'lidl', typ: 'dc', karten: { k: .27 }, von: '2026-12-01', bis: '2026-12-31' }, { id: '2', titel: 't', op: 'Vatt', typ: 'dc', preis: .39, danach: [.44, .49], von: '2026-12-14', bis: '2026-12-31' }, { id: '3', netz: 'lidl', typ: 'dc', karten: { k: .42 }, still: 1, von: '2027-01-01' }] } };
+      aktionen: [{ id: '1', titel: 't', netz: 'lidl', typ: 'dc', karten: { k: .27 }, von: '2026-12-01', bis: '2026-12-31', ok: '2026-12-30' }, { id: '9', titel: 'unbelegt', netz: 'lidl', typ: 'dc', karten: { k: .1 }, von: '2026-12-01', bis: '2027-12-31', ok: '2026-12-20' }, { id: '8', titel: 'nie belegt', netz: 'lidl', typ: 'dc', karten: { k: .1 }, von: '2026-12-01', bis: '2027-12-31' }, { id: '2', titel: 't', op: 'Vatt', typ: 'dc', preis: .39, danach: [.44, .49], von: '2026-12-14', bis: '2026-12-31', ok: '2026-12-31' }, { id: '3', netz: 'lidl', typ: 'dc', karten: { k: .42 }, still: 1, von: '2027-01-01' }] } };
     class Zeit extends Date { constructor(...x) { x.length ? super(...x) : super(tag + 'T12:00') } }
     return new Function('window', 'Date', code.join('\n') + ';const D=window.DATEN,w=s=>Rechner.wege(s,"dc",Rechner.ladung({net:58},{von:20,bis:80,verlust:5,saeule:150,auto:100}),D.cards,{proMonat:4})[0];return{l:w(D.stations[0]),v:w(D.stations[1]),n:D.aktionen.length}')(window, Zeit);
   };
@@ -80,9 +80,22 @@ assert.equal(tarif(tf([{ price_components: [c('ENERGY', .4)] }], { source: 'date
   for (const a of P.aktionen || []) {
     const m = 'Aktion ' + a.id + ': '; assert(a.id && !ids.has(a.id), m + 'id fehlt oder doppelt'); ids.add(a.id);
     assert(a.titel && ['ac', 'dc'].includes(a.typ) && tag(a.von) && tag(a.am), m + 'titel, typ, von oder am'); assert(a.still || tag(a.bis) && a.bis >= a.von, m + 'bis fehlt oder liegt vor von');
-    assert(a.still || a.text && /^https:\/\//.test(a.url), m + 'text oder url'); assert(!a.netz !== !a.op, m + 'genau eins von netz und op');
+    assert(a.still || a.bis < '2027-01-01' || /^https:\/\//.test(a.pruef?.url) && a.pruef.muss?.length > 1, m + 'pruef mit Anbieterseite und Angaben fehlt'); assert(a.still || a.text && /^https:\/\//.test(a.url), m + 'text oder url'); assert(!a.netz !== !a.op, m + 'genau eins von netz und op');
     assert(!a.karten || a.netz, m + 'karten nur mit netz'); for (const [k, p] of Object.entries(a.karten || {})) assert(P.karten.some(c => c.id === k) && gut(p), m + 'Karte ' + k);
     assert(a.preis == null || gut(a.preis), m + 'preis'); if (!a.still && !S.some(s => (a.netz ? s.net === a.netz : s.op === a.op) && s[a.typ])) console.log('Hinweis: ' + m + 'passt zu keiner Säule');
   }
+}
+// Aktion täglich beim Anbieter bestätigen; Lidl-Seite seit Januar 2027; Anschlüsse zählen
+{
+  const P = lade(), A = () => ({ id: 'a', bis: '2027-01-14', ok: '2027-01-01', pruef: { url: 'https://x.de', muss: ['14.01.2027', 'IONITY'] } }), t = h => h;
+  P.aktionen = [A()]; await pruefen(P, async () => 'bis 14.01.2027 bei  Ionity', '2027-01-02', t); assert.equal(P.aktionen[0].ok, '2027-01-02');
+  await pruefen(P, async () => { throw new Error('weg') }, '2027-01-03', t); assert.equal(P.aktionen[0].ok, '2027-01-02');
+  await pruefen(P, async () => 'Die Aktion ist beendet', '2027-01-04', t); assert(!P.aktionen[0].ok);
+  const L = lade(), url = QUELLEN[0].url; L.betreiber.Lidl ??= { ac: [.48, .48], dc: [.55, .55] };
+  await lauf(L, async x => { if (x !== url) throw new Error('aus'); return '<p>Zum Discountpreis lädst du über die Lidl Plus App.</p><p>Discountpreis mit Lidl Plus</p><p>AC: 0,26 € / kWh</p><p>DC: 0,41 € / kWh</p><p>HPC: 0,45 € / kWh</p><p>Ad-hoc-Preis (Direktzahlung ohne App)</p><p>AC: 0,46 € / kWh</p><p>DC: 0,53 € / kWh</p>' }, '2027-01-04');
+  assert.deepEqual(L.karten.find(c => c.id === 'lidlplus').nets.lidl, { ac: [.26, .26], dc: [.41, .41] }); assert.deepEqual([L.betreiber.Lidl.ac, L.betreiber.Lidl.dc], [[.46, .46], [.53, .53]]);
+  const e = (id, art, status, tag, kw = 22) => ({ evse_id: id, status, last_updated: tag, connectors: [{ standard: art, power_type: art === 'IEC_62196_T2' ? 'AC_3_PHASE' : 'DC', max_electric_power: kw * 1000 }] });
+  const p = punkte([{ evses: [e('a', 'IEC_62196_T2', 'INOPERATIVE', '2026-12-01T10:00:00Z'), e('b', 'CHADEMO', 'AVAILABLE', '2026-12-01', 50), e('c', 'IEC_62196_T2_COMBO', 'AVAILABLE', '2026-12-01', 50)] }]);
+  assert.deepEqual([p.ac, p.dc, p.aus], [[1, 22], [1, 50], { ac: '2026-12-01T10:00:00Z', dc: null }]);
 }
 console.log('Alle Prüfungen bestanden');
