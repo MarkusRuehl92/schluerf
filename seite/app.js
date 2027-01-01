@@ -104,20 +104,21 @@ function auto() {
   $('akku').innerHTML = r('Akku brutto (eingebaut)', z(D.car.gross, 1) + ' kWh') + r(D.car.netSicher ? 'Akku netto (nutzbar)' : 'Akku netto (nutzbar, Schätzung)', z(D.car.net, 1) + ' kWh') + r('Strom ab Säule für 0 auf 100 %', z(v.brutto, 1) + ' kWh') + (S.von === 0 && S.bis === 100 && !S.zeit ? '' : r(`Strom ab Säule für ${ziel()}`, z(a.brutto, 1) + ' kWh')) + r(`Davon im Akku`, z(a.netto, 1) + ' kWh') + [11, 22].map(k => { const L = lad({ ac: [1, k] }, 'ac'); return r(`An ${k} kW: lädt mit ${kwText(Math.min(S.kw, anSaeule(k)))}`, zeit(L.min)) }).join('');
 }
 // Ob gerade etwas frei ist, fragt die App beim Öffnen einer Säule live bei MobiData BW ab
-const API = 'https://api.mobidata-bw.de/ocpdb/api/public'; let quellen = null;
-const hole = u => fetch(API + u, { signal: AbortSignal.timeout(9000) }).then(r => { if (!r.ok) throw 0; return r.json() });
+const API = 'https://api.mobidata-bw.de/ocpdb/api/public'; let quellen = null, quellenAm = 0;
+const hole = u => fetch(API + u, { cache: 'no-store', signal: AbortSignal.timeout(9000) }).then(r => { if (!r.ok) throw 0; return r.json() });
 const LADEN = ['lidl', 'kaufland', 'aldi'];
 // Live-Belegung: für jede Anschlussart der Säule eine eigene Zeile, damit sie zu „1 × AC · 1 × DC“ darüber passt
 async function belegung(s) {
-  const arten = ['ac', 'dc'].filter(t => s[t]), zeile = {};
+  const arten = ['ac', 'dc'].filter(t => s[t]), zeile = {}; let um = '';
   const zeigen = () => {
     if (offen !== s.id || !$('frei') || !arten.some(t => zeile[t])) return;
-    $('frei').hidden = false; $('frei').innerHTML = arten.map(t => { const [text, f] = zeile[t] || ['keine Live-Meldung', 'x']; return `<span class="n frei a ${f}"><b>${t.toUpperCase()}:</b> ${esc(text)}</span>` }).join('');
+    $('frei').hidden = false; $('frei').innerHTML = arten.map(t => { const [text, f] = zeile[t] || ['keine Live-Meldung', 'x']; return `<span class="n frei a ${f}"><b>${t.toUpperCase()}:</b> ${esc(text)}</span>` }).join('') + (um ? `<span class="dim s n">Abgefragt um ${um} Uhr, wird jede Minute erneuert</span>` : '');
   };
   for (const t of arten) if (s.aus[t]) zeile[t] = [`laut Betreiber seit ${D.tag(s.aus[t])} außer Betrieb`, 'r'];
-  zeigen();
+  if ($('frei')?.hidden) zeigen();
   if (!window.EIGENE_SEITE || !s.live.length) return;
   try {
+    if (Date.now() - quellenAm > 3e5) { quellen = null; quellenAm = Date.now() } // höchstens alle 5 Minuten neu
     quellen ??= hole('/v1/sources').catch(() => { quellen = null; return { items: [] } });
     const [q, ...o] = await Promise.all([quellen, ...s.live.slice(0, 4).map(i => hole('/ocpi/2.2/locations/' + encodeURIComponent(i)))]), jetzt = Date.now();
     const am = Math.min(...o.map(l => new Date(q.items.find(x => x.uid === l.source)?.realtime_data_updated_at || NaN))), p = { ac: new Map(), dc: new Map() };
@@ -136,9 +137,13 @@ async function belegung(s) {
       const teile = [`${frei} von ${v.length}${v.length !== s[t][0] ? ' gemeldeten' : ''} frei`]; if (zu) teile.push(`${zu} belegt`); if (defekt) teile.push(`${defekt} gestört`); if (aus) teile.push(`${aus} abgeschaltet`);
       zeile[t] = [teile.join(', ') + ende, alt ? 'x' : frei ? 'g' : 'r'];
     }
+    um = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     zeigen();
   } catch (e) {} // ohne Live-Daten bleibt die Zeile einfach weg
 }
+// Solange eine Säule offen ist, jede Minute neu fragen, und sofort, wenn man zur App zurückkommt
+const nochmal = () => { const s = offen && !document.hidden && D.stations.find(s => s.id === offen); if (s) belegung(s) };
+setInterval(nochmal, 60000); document.addEventListener('visibilitychange', nochmal);
 // Aktionen: geprüfte mit Zeitraum, gemeldete Preissenkungen und Schlagzeilen, die das Programm selbst findet
 const kurz = d => D.tag(d).slice(0, 6), wann = a => !a.an ? `ab ${kurz(a.von)}` + (a.bis ? ` bis ${D.tag(a.bis)}` : '') : a.bis ? `noch bis ${D.tag(a.bis)}` : '';
 const aktBox = a => `<h3>${esc(a.titel)}</h3><p class="s"><b>${wann(a)}</b>. ${esc(a.text)}${a.ok ? ` Beim Anbieter bestätigt am ${D.tag(a.ok)}.` : ''}${a.url ? ` <a href="${esc(a.url)}" target="_blank" rel="noopener">Quelle</a>` : ''}</p>`;
