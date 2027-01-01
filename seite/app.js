@@ -206,7 +206,7 @@ function kartenbau() {
   const p = (x, y) => L.CRS.EPSG3857.unproject(L.point(x, y));
   M = L.map('map', { maxZoom: 15.5, zoomSnap: 0, zoomDelta: 1, zoomControl: false, maxBounds: RAND(), maxBoundsViscosity: 1 });
   L.control.zoom({ position: 'bottomright', zoomInTitle: 'Vergrößern', zoomOutTitle: 'Verkleinern' }).addTo(M);
-  M.attributionControl.setPrefix('').addAttribution('© <a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/Datenquellen_TopPlusOpen.pdf" target="_blank" rel="noopener">BKG 2026</a>, dl-de/by-2-0');
+  M.attributionControl.setPrefix('').addAttribution('© <a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/Datenquellen_TopPlusOpen.pdf" target="_blank" rel="noopener">BKG 2026</a><br>dl-de/by-2-0');
   const stufen = {};
   for (const [n, z, x0, y0, x1, y1] of window.KACHELN) {
     M.getPane('z' + z) || (M.createPane('z' + z).style.zIndex = 200 + z);
@@ -249,7 +249,7 @@ function karte() {
   if (!M) kartenbau(); else { M.invalidateSize(); rahmen() }
   $('legA').innerHTML = [['g', 'bis ' + z(GRENZE[S.typ][0])], ['m', 'bis ' + z(GRENZE[S.typ][1])], ['r', 'teurer'], ['x', 'offen']].map(([k, t]) => `<i class="a ${k}"></i>${t}`).join('');
   $('legD').textContent = D.alterTage > 14 ? `Achtung: Preise sind ${D.alterTage} Tage alt` : ''; $('legD').hidden = D.alterTage <= 14; $('legD').className = 'n warn';
-  tipp(); $('map').style.setProperty('--leg', $('leg').offsetHeight + 12 + 'px'); // Kartenhinweis bleibt über der Legende
+  tipp();
   $('typK').value = S.typ; $('nurMK').setAttribute('aria-pressed', S.nurM); ohnePreis('alleK');
   const neu = JSON.stringify([S.car, S.alle, S.favs, S.zeit, S.dauer, S.von, S.bis, S.typ, S.nurM, S.meine, S.preis, S.eig, S.vAC, S.vDC, S.kw, S.nM]);
   if (neu !== stand) { stand = neu; pins(); kaertchen() }
