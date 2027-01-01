@@ -1,7 +1,7 @@
 {
   "geprueft": "2027-01-01",
   "hinweis": "",
-  "sprit": {"e10":2.03,"am":"2027-01-01","quelle":"benzinpreis-aktuell.de, Amberg, von Hand"},
+  "sprit": {"e10":2.03,"am":"2027-01-01","quelle":"benzinpreis-aktuell.de, Amberg"},
   "abruf": {
     "Lidl Plus": {"ok":true,"am":"2027-01-01"},
     "Kaufland": {"ok":true,"am":"2027-01-01"},
