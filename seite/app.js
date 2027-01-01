@@ -228,7 +228,7 @@ function kartenbau() {
   } }).addTo(M);
   haufen.on('click', e => detail(e.layer.options.id));
   // Blaue Kärtchen für Aktionen von heute: immer sichtbar, auch wenn gerade die andere Ladeart gewählt ist
-  M.createPane('blau').style.zIndex = 640;
+  M.createPane('blau').style.zIndex = 640; M.createPane('ich').style.zIndex = 630; // eigener Standort über den Säulen
   blau = L.featureGroup([]).addTo(M);
   blau.on('click', e => detail(e.layer.options.id, e.layer.options.typ));
   rahmen(); springe(''); nach();
@@ -269,25 +269,30 @@ function wo(t) { // Knopf bleibt ein Symbol, Meldungen erscheinen kurz darunter
   clearTimeout(woT); $('wo').classList.toggle('an', t === HIER); $('woI').hidden = t === HIER; $('woI').textContent = t;
   if (t !== HIER && t !== 'Suche …') woT = setTimeout(() => $('woI').hidden = true, t.length > 60 ? 15000 : 7000);
 }
+let sucht = false;
 function orten(leise) {
+  if (sucht) return; sucht = true; // läuft schon eine Messung, nicht doppelt starten
   if (!leise) wo('Suche …');
   const da = p => {
-    const c = [p.coords.latitude, p.coords.longitude]; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; wo(HIER);
+    sucht = false; const c = [p.coords.latitude, p.coords.longitude], m = p.coords.accuracy; orte[HIER] = c; S.ort = HIER; $('ort').value = HIER; wo(HIER);
     if (M && RAND().contains(c)) {
-      ich ? ich.setLatLng(c) : ich = L.circleMarker(c, { radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(M).bindTooltip('Du bist hier');
-      alles(); if (!leise && S.tab === 'karte') setTimeout(() => M.setView(c, 13, { animate: false }), 350); // erst laufende Bewegung enden lassen
+      ich ? ich.setLatLng(c) : ich = L.circleMarker(c, { pane: 'ich', radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(M).bindTooltip('Du bist hier');
+      alles(); if (!leise && S.tab === 'karte') setTimeout(() => M.setView(c, Math.max(13, M.getZoom()), { animate: false }), 350); // erst laufende Bewegung enden lassen
+      if (!leise) { wo(`Standort aktualisiert, auf etwa ${m < 1000 ? Math.max(5, Math.round(m / 5) * 5) + ' m' : z(m / 1000, 1) + ' km'} genau`); $('wo').classList.add('an'); clearTimeout(woT); woT = setTimeout(() => $('woI').hidden = true, 2500) }
     } else { if (!leise) wo('Dein Standort liegt außerhalb der Karte'); alles() }
   };
   const weg = e => {
+    sucht = false;
     if (!leise) {
-      wo(e.code === 1 ? 'Standort ist gesperrt. iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites → „Beim Verwenden“. Dann App neu öffnen.' : 'Handy findet gerade keinen Standort. Bitte gleich noch mal tippen, am besten draußen oder mit WLAN an.');
+      wo(e.code === 1 ? 'Standort ist gesperrt. iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites → „Beim Verwenden“. Dann App neu öffnen.' : (orte[HIER] ? 'Kein neuer Standort gefunden, der alte bleibt stehen. Bitte' : 'Handy findet gerade keinen Standort. Bitte') + ' gleich noch mal tippen, am besten draußen oder mit WLAN an.');
       if (S.ort === HIER && !orte[HIER]) { S.ort = 'Amberg'; alles() }
     }
     $('ort').value = S.ort;
   };
-  // Erst der schnelle, ungefähre Standort (WLAN, Funkzelle), nur wenn der nicht klappt GPS mit mehr Zeit
-  const geo = navigator.geolocation;
-  geo.getCurrentPosition(da, e => e.code === 1 ? weg(e) : geo.getCurrentPosition(da, weg, { enableHighAccuracy: true, timeout: 25000, maximumAge: 600000 }), { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+  // Auf Knopfdruck immer neu und genau messen (GPS), sonst ungefähr über WLAN und Funkzelle. Beim Start reicht der schnelle Standort.
+  const geo = navigator.geolocation, genau = { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }, grob = { enableHighAccuracy: false, timeout: 10000, maximumAge: leise ? 300000 : 0 };
+  const [a, b] = leise ? [grob, genau] : [genau, grob];
+  geo.getCurrentPosition(da, e => e.code === 1 ? weg(e) : geo.getCurrentPosition(da, weg, b), a);
 }
 if (kannOrt) { $('wo').hidden = false; $('wo').onclick = () => orten(false) }
 $('tipp').onclick = () => detail($('tipp').dataset.s);
